@@ -1779,6 +1779,7 @@ export default function Reader() {
   const [reviewDocked, setReviewDocked] = useState(false);
   const [reviewEdit, setReviewEdit] = useState(false);
   const [wordOverReview, setWordOverReview] = useState(false);
+  const [wordOverLynx, setWordOverLynx] = useState(false);
   const [reviewSuspended, setReviewSuspended] = useState(false);
   const [reviewOverlay, setReviewOverlay] = useState(false);
   const [reviewReturns, setReviewReturns] = useState(false);
@@ -2986,6 +2987,17 @@ export default function Reader() {
     runCover("word", "in", () => {});
   }
 
+  function lynxDockedInPanel() {
+    return !mobile && !panelTabs && lynxOpen && !lynxOverlay;
+  }
+
+  function coverWordOverLynx() {
+    setShowMini(true);
+    if (wordOverLynx) return;
+    setWordOverLynx(true);
+    runCover("word", "in", () => {});
+  }
+
   function settleWordInPanel() {
     if (wordTakesSidebar()) {
       givePanelToWord();
@@ -2994,6 +3006,10 @@ export default function Reader() {
     }
     if (reviewActivityDocked()) {
       coverWordOverReview();
+      return;
+    }
+    if (lynxDockedInPanel()) {
+      coverWordOverLynx();
       return;
     }
     if (panelTabs || lynxOpen || reviewDocked) setShowMini(true);
@@ -3214,6 +3230,7 @@ export default function Reader() {
     setSidePanel(false);
     setShowMini(false);
     setWordOverReview(false);
+    setWordOverLynx(false);
     setActive(null);
   }
 
@@ -3416,6 +3433,7 @@ export default function Reader() {
       if (sameWord && !panelOpenNow) {
         if (!showMini) setShowMini(true);
         if (reviewActivityDocked()) coverWordOverReview();
+        if (lynxDockedInPanel()) coverWordOverLynx();
         return;
       }
       openSaved(saved, paragraphIndex, tokenIndex, "small");
@@ -3437,6 +3455,7 @@ export default function Reader() {
     if (sameWord && !panelOpenNow) {
       if (!showMini) setShowMini(true);
       if (reviewActivityDocked()) coverWordOverReview();
+      if (lynxDockedInPanel()) coverWordOverLynx();
       return;
     }
     if (autoLingq) createLingQ(paragraphIndex, tokenIndex);
@@ -3941,6 +3960,11 @@ export default function Reader() {
       coverWordOverReview();
       return;
     }
+    if (lynxDockedInPanel()) {
+      setActive((current) => (current ? { ...current, size: "small", statusMenu: false } : current));
+      coverWordOverLynx();
+      return;
+    }
     setActive((current) => (current ? { ...current, size: "large", statusMenu: false } : current));
   }
 
@@ -3956,6 +3980,7 @@ export default function Reader() {
     setReviewSuspended(false);
     setReviewEdit(false);
     setWordOverReview(false);
+    setWordOverLynx(false);
     setSidePanel(false);
   }
 
@@ -4011,6 +4036,7 @@ export default function Reader() {
     setReviewSuspended(false);
     setReviewEdit(false);
     setWordOverReview(false);
+    setWordOverLynx(false);
   }
 
   useLayoutEffect(() => {
@@ -4310,6 +4336,7 @@ export default function Reader() {
     setReviewSuspended(false);
     setReviewEdit(false);
     setWordOverReview(false);
+    setWordOverLynx(false);
     setLynxOpen(false);
     setLynxOverlay(false);
     setLynxReturns(false);
@@ -4319,10 +4346,20 @@ export default function Reader() {
   }
 
   function closeDockedWord() {
+    if (wordOverLynx) {
+      setShowMini(false);
+      runCover("word", "out", () => {
+        setWordOverLynx(false);
+        setActive(null);
+        setShowMini(false);
+      });
+      return;
+    }
     if (wordOverReview) {
       setShowMini(false);
       runCover("word", "out", () => {
         setWordOverReview(false);
+        setWordOverLynx(false);
         setActive(null);
         setShowMini(false);
       });
@@ -4364,6 +4401,7 @@ export default function Reader() {
     setLynxOverlay(false);
     setLynxReturns(false);
     setWordOverReview(false);
+    setWordOverLynx(false);
     setActive((current) => (current ? { ...current, size: "small", statusMenu: false } : current));
     setShowMini(true);
     setSidePanel(true);
@@ -4457,6 +4495,7 @@ export default function Reader() {
     setSidePanel(false);
     setShowMini(false);
     setWordOverReview(false);
+    setWordOverLynx(false);
     setActive(null);
   }
 
@@ -5431,11 +5470,11 @@ export default function Reader() {
                 meaning={activeMeaning}
                 mode={active.mode}
                 isNew={activeIsNew}
-                hideChevron={panelTabs ? panelVisible : (wordTakesSidebar() || reviewActivityDocked() || wordOverReview)}
+                hideChevron={panelTabs ? panelVisible : (wordTakesSidebar() || reviewActivityDocked() || lynxDockedInPanel() || wordOverReview || wordOverLynx)}
                 onMode={(mode) => setActive((current) => (current ? { ...current, mode } : current))}
                 onStatus={handleStatusChange}
                 onClose={() => {
-                  if (wordDockedInSidebar() || wordOverReview) setShowMini(false);
+                  if (wordDockedInSidebar() || wordOverReview || wordOverLynx) setShowMini(false);
                   else setActive(null);
                 }}
                 onOpenLarge={openLarge}
@@ -5458,7 +5497,7 @@ export default function Reader() {
                 onFromHere={startFromHere}
                 onTranslate={openTranslate}
                 onClose={() => {
-                  if (panelTabs ? panelVisible && panelTab === "term" : (wordDockedInSidebar() || wordOverReview)) {
+                  if (panelTabs ? panelVisible && panelTab === "term" : (wordDockedInSidebar() || wordOverReview || wordOverLynx)) {
                     setActive((current) => (current?.size === "medium" ? { ...current, size: "small" } : current));
                     setShowMini(true);
                     return;
@@ -5466,7 +5505,7 @@ export default function Reader() {
                   setActive(null);
                 }}
                 onOpenLarge={openLarge}
-                hideChevron={panelTabs ? panelVisible : (wordTakesSidebar() || wordOverReview)}
+                hideChevron={panelTabs ? panelVisible : (wordTakesSidebar() || wordOverReview || wordOverLynx)}
                 fullStatusBar={fullStatusBar}
               />
             ) : null}
@@ -5872,7 +5911,14 @@ export default function Reader() {
                     {reviewOverlay ? <div className="review-dock-placeholder" aria-hidden="true" /> : null}
                   </div>
                 ) : null}
-                {sidePanel && activeToken && (!reviewDocked || cover?.layer === "word" || reviewEdit || wordOverReview) ? (
+                {(lynxInPanel && !mobile && !reviewDocked) || cover?.layer === "lynx" ? (
+                  <div className={`side-panel-cover${cover?.layer === "lynx" ? ` is-${cover.phase}` : ""}`}>
+                    <div className="review-dock-host" ref={setLynxDockHost}>
+                      {lynxOverlay ? <div className="review-dock-placeholder" aria-hidden="true" /> : null}
+                    </div>
+                  </div>
+                ) : null}
+                {activeToken && (wordOverLynx || (sidePanel && (!reviewDocked || cover?.layer === "word" || reviewEdit || wordOverReview))) ? (
                   <div className={`side-panel-cover${cover?.layer === "word" ? ` is-${cover.phase}` : ""}`}>
                     <WidgetLarge
                       term={largeTerm}
@@ -5893,13 +5939,6 @@ export default function Reader() {
                       onDismiss={closeDockedWord}
                       docked
                     />
-                  </div>
-                ) : null}
-                {(lynxInPanel && !mobile && !reviewDocked) || cover?.layer === "lynx" ? (
-                  <div className={`side-panel-cover${cover?.layer === "lynx" ? ` is-${cover.phase}` : ""}`}>
-                    <div className="review-dock-host" ref={setLynxDockHost}>
-                      {lynxOverlay ? <div className="review-dock-placeholder" aria-hidden="true" /> : null}
-                    </div>
                   </div>
                 ) : null}
               </>

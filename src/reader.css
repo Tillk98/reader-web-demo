@@ -6043,9 +6043,7 @@ button:focus-visible {
   border-radius: 999px;
 }
 
-.review-row .blue-status.is-collapsing[data-choice="New"] .status-button:not([data-status="New"]),
-.review-row .blue-status.is-collapsing[data-choice="Ignored"] .status-button:not([data-status="Ignored"]),
-.review-row .blue-status.is-collapsing[data-choice="Known"] .status-button:not([data-status="Known"]) {
+.review-row .blue-status.is-collapsing .status-button {
   flex: 0 0 0;
   width: 0;
   min-width: 0;

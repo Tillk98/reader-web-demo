@@ -586,7 +586,7 @@ export default function ReviewPanel({ terms, filters, onStatus, onClose, onOpenT
     pendingStatus.current = () => onStatus?.(item, status);
     const leaveTimer = window.setTimeout(() => {
       setMotion((current) => (current?.id === item.id ? { ...current, phase: "leave" } : current));
-    }, 1280);
+    }, 800);
     const doneTimer = window.setTimeout(() => {
       const commit = pendingStatus.current;
       pendingStatus.current = null;
@@ -595,7 +595,7 @@ export default function ReviewPanel({ terms, filters, onStatus, onClose, onOpenT
       if (!stays) return;
       setArrivedTerm(item.term.toLowerCase());
       motionTimers.current.push(window.setTimeout(() => setArrivedTerm(null), 360));
-    }, 1560);
+    }, 1080);
     motionTimers.current.push(leaveTimer, doneTimer);
   }
 
@@ -752,7 +752,7 @@ export default function ReviewPanel({ terms, filters, onStatus, onClose, onOpenT
                 <span className="review-row-status" data-review-status={item.id}>
                   {item.status === "Blue" ? (
                     <StatusButton
-                      status={moving && motion.status === "New" ? "New" : "Blue"}
+                      status={moving ? motion.status : "Blue"}
                       state="focus"
                       onClick={moving ? () => {} : () => chooseBlueStatus(item, "New")}
                     />
@@ -768,19 +768,18 @@ export default function ReviewPanel({ terms, filters, onStatus, onClose, onOpenT
                 <div className="review-row-audio">
                   {item.status === "Blue" ? (
                     <span
-                      className={`blue-status review-row-quick${moving && (motion.status === "Ignored" || motion.status === "Known") ? " is-collapsing" : ""}`}
-                      data-choice={moving && (motion.status === "Ignored" || motion.status === "Known") ? motion.status : undefined}
+                      className={`blue-status review-row-quick${moving ? " is-collapsing" : ""}`}
                       role="group"
                       aria-label={`Ignore or known ${item.term}`}
                     >
                       <StatusButton
                         status="Ignored"
-                        state={moving && motion.status === "Ignored" ? "focus" : "default"}
+                        state="default"
                         onClick={moving ? () => {} : () => chooseBlueStatus(item, "Ignored")}
                       />
                       <StatusButton
                         status="Known"
-                        state={moving && motion.status === "Known" ? "focus" : "default"}
+                        state="default"
                         onClick={moving ? () => {} : () => chooseBlueStatus(item, "Known")}
                       />
                     </span>

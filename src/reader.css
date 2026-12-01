@@ -11886,6 +11886,71 @@ button.review-session-affordance {
   line-height: 18px;
 }
 
+.stats-multiple {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #e3e5e7;
+  border-radius: 12px;
+  background: var(--bg-page);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  color: var(--fg-default);
+}
+
+.stats-multiple p {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.stats-multiple-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stats-multiple-row strong {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.stats-multiple-step {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.stats-multiple-step button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-default);
+  color: var(--fg-default);
+  cursor: pointer;
+}
+
+.stats-multiple-step button:hover:not(:disabled) {
+  background: #e3e5e7;
+}
+
+.stats-multiple-step button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .stats-edit-popover {
   position: fixed;
   z-index: 90;

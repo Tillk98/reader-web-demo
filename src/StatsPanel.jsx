@@ -325,7 +325,7 @@ function StatEditPopover({ stat, anchorRef, onClose }) {
       const button = anchorRef.current;
       if (!button) return;
       const rect = button.getBoundingClientRect();
-      const width = time ? 292 : 268;
+      const width = Math.min(time ? 292 : 268, window.innerWidth - 24);
       const height = time ? 176 : 168;
       let left = rect.left;
       let top = rect.bottom + 8;
@@ -345,7 +345,7 @@ function StatEditPopover({ stat, anchorRef, onClose }) {
 
   useEffect(() => {
     function onPointerDown(event) {
-      if (event.target.closest?.(".stats-edit-popover, .stats-icon-button.is-edit")) return;
+      if (event.target.closest?.(".stats-edit-popover, .stats-icon-button.is-edit, .stats-tile-edit")) return;
       onCloseRef.current();
     }
     function onKeyDown(event) {
@@ -485,7 +485,114 @@ function BlueTermsCard({ terms, onOpen }) {
   );
 }
 
-function LessonTile({ label, value, icon, footer }) {
+const LISTENED_SECONDS = 5 * 60 + 4;
+const READ_WORDS = 200;
+
+function formatMultiple(tenths) {
+  return `${(tenths / 10).toFixed(1)}x`;
+}
+
+function scaledAmount(base, tenths) {
+  return Math.round(base * tenths / 10);
+}
+
+function formatListenTime(seconds) {
+  const total = Math.max(0, seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remain = total % 60;
+  const clock = `${String(minutes).padStart(2, "0")}m ${String(remain).padStart(2, "0")}s`;
+  return hours ? `${hours}h ${clock}` : clock;
+}
+
+function formatReadWords(words) {
+  return `${Math.max(0, words)}w`;
+}
+
+function MultiplierPopover({ label, question, tenths, onChange, anchorRef, onClose }) {
+  const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [pos, setPos] = useState(null);
+
+  useLayoutEffect(() => {
+    function place() {
+      const button = anchorRef.current;
+      const panel = panelRef.current;
+      if (!button || !panel) return;
+      const rect = button.getBoundingClientRect();
+      const margin = 12;
+      const gap = 8;
+      const width = Math.min(280, window.innerWidth - margin * 2);
+      panel.style.width = `${width}px`;
+      const height = panel.offsetHeight;
+      let left = rect.right - width;
+      if (left < margin) left = margin;
+      if (left + width > window.innerWidth - margin) left = window.innerWidth - margin - width;
+      let top = rect.bottom + gap;
+      if (top + height > window.innerHeight - margin) top = window.innerHeight - margin - height;
+      if (top < margin) top = margin;
+      setPos({ top, left, width });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [anchorRef]);
+
+  useEffect(() => {
+    function onPointerDown(event) {
+      if (event.target.closest?.(".stats-multiple, .stats-tile-edit")) return;
+      onCloseRef.current();
+    }
+    function onKeyDown(event) {
+      if (event.key !== "Escape") return;
+      event.stopImmediatePropagation();
+      onCloseRef.current();
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, []);
+
+  return createPortal(
+    <div
+      ref={panelRef}
+      className="stats-multiple"
+      role="dialog"
+      aria-label={question}
+      style={{
+        top: pos ? pos.top : 0,
+        left: pos ? pos.left : 0,
+        width: pos ? pos.width : undefined,
+        visibility: pos ? "visible" : "hidden",
+      }}
+    >
+      <p>{question}</p>
+      <div className="stats-multiple-row">
+        <strong>{`${label} ${formatMultiple(tenths)}`}</strong>
+        <div className="stats-multiple-step">
+          <button type="button" aria-label="Decrease" disabled={tenths <= 0} onClick={() => onChange(tenths - 1)}>
+            <Minus size={16} strokeWidth={2} absoluteStrokeWidth />
+          </button>
+          <button type="button" aria-label="Increase" onClick={() => onChange(tenths + 1)}>
+            <Plus size={16} strokeWidth={2} absoluteStrokeWidth />
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function LessonTile({ label, value, icon, footer, question, tenths, onTenths, open, onToggle, onClose }) {
+  const editRef = useRef(null);
   return (
     <div className={`stats-tile${footer ? " is-split" : ""}`}>
       <div className="stats-tile-main">
@@ -500,17 +607,40 @@ function LessonTile({ label, value, icon, footer }) {
           <div className="stats-tile-rule" aria-hidden="true" />
           <div className="stats-tile-foot">
             <span>{footer}</span>
-            <button type="button" className="stats-tile-edit" aria-label={`Edit ${label}`}>
+            <button
+              ref={editRef}
+              type="button"
+              className="stats-tile-edit"
+              aria-label={`Edit ${label}`}
+              aria-expanded={open}
+              onClick={onToggle}
+            >
               <img src={pen18} alt="" width={18} height={18} />
             </button>
           </div>
         </>
+      ) : null}
+      {open && question ? (
+        <MultiplierPopover
+          label={label}
+          question={question}
+          tenths={tenths}
+          onChange={onTenths}
+          anchorRef={editRef}
+          onClose={onClose}
+        />
       ) : null}
     </div>
   );
 }
 
 function LessonStats() {
+  const [editId, setEditId] = useState(null);
+  const [listened, setListened] = useState(10);
+  const [readTimes, setReadTimes] = useState(10);
+  function toggleEdit(id) {
+    setEditId((current) => (current === id ? null : id));
+  }
   return (
     <div className="stats-lesson-stats">
       <div className="stats-lesson-row">
@@ -534,8 +664,14 @@ function LessonStats() {
       <div className="stats-lesson-row">
         <LessonTile
           label="Listened"
-          value="05m 04s"
-          footer="1.0x"
+          value={formatListenTime(scaledAmount(LISTENED_SECONDS, listened))}
+          footer={formatMultiple(listened)}
+          question="How many times did you listen to this lesson?"
+          tenths={listened}
+          onTenths={setListened}
+          open={editId === "listened"}
+          onToggle={() => toggleEdit("listened")}
+          onClose={() => setEditId(null)}
           icon={(
             <span className="stats-glyph">
               <img src={statListenRing} alt="" width={24} height={24} />
@@ -543,7 +679,18 @@ function LessonStats() {
             </span>
           )}
         />
-        <LessonTile label="Read" value="200w" footer="1.0x" icon={<img src={statWords} alt="" width={24} height={24} />} />
+        <LessonTile
+          label="Read"
+          value={formatReadWords(scaledAmount(READ_WORDS, readTimes))}
+          footer={formatMultiple(readTimes)}
+          question="How many times did you read this lesson?"
+          tenths={readTimes}
+          onTenths={setReadTimes}
+          open={editId === "read"}
+          onToggle={() => toggleEdit("read")}
+          onClose={() => setEditId(null)}
+          icon={<img src={statWords} alt="" width={24} height={24} />}
+        />
       </div>
     </div>
   );

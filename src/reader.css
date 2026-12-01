@@ -12301,3 +12301,36 @@ button.review-session-affordance {
   background: var(--bg-elevated);
   cursor: pointer;
 }
+
+.stats-tile-foot.is-inline {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+}
+
+.stats-tile-foot.is-inline span {
+  text-align: center;
+}
+
+.stats-tile-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-default);
+  color: var(--fg-default);
+  cursor: pointer;
+}
+
+.stats-tile-step:hover:not(:disabled) {
+  background: #e3e5e7;
+}
+
+.stats-tile-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

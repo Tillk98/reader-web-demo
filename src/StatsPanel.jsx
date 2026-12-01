@@ -591,7 +591,7 @@ function MultiplierPopover({ label, question, tenths, onChange, anchorRef, onClo
   );
 }
 
-function LessonTile({ label, value, icon, footer, question, tenths, onTenths, open, onToggle, onClose }) {
+function LessonTile({ label, value, icon, footer, question, tenths, onTenths, open, onToggle, onClose, inline = false }) {
   const editRef = useRef(null);
   return (
     <div className={`stats-tile${footer ? " is-split" : ""}`}>
@@ -605,19 +605,31 @@ function LessonTile({ label, value, icon, footer, question, tenths, onTenths, op
       {footer ? (
         <>
           <div className="stats-tile-rule" aria-hidden="true" />
-          <div className="stats-tile-foot">
-            <span>{footer}</span>
-            <button
-              ref={editRef}
-              type="button"
-              className="stats-tile-edit"
-              aria-label={`Edit ${label}`}
-              aria-expanded={open}
-              onClick={onToggle}
-            >
-              <img src={pen18} alt="" width={18} height={18} />
-            </button>
-          </div>
+          {inline ? (
+            <div className="stats-tile-foot is-inline">
+              <button type="button" className="stats-tile-step" aria-label={`Decrease ${label}`} disabled={tenths <= 0} onClick={() => onTenths(tenths - 1)}>
+                <Minus size={16} strokeWidth={2} absoluteStrokeWidth />
+              </button>
+              <span>{footer}</span>
+              <button type="button" className="stats-tile-step" aria-label={`Increase ${label}`} onClick={() => onTenths(tenths + 1)}>
+                <Plus size={16} strokeWidth={2} absoluteStrokeWidth />
+              </button>
+            </div>
+          ) : (
+            <div className="stats-tile-foot">
+              <span>{footer}</span>
+              <button
+                ref={editRef}
+                type="button"
+                className="stats-tile-edit"
+                aria-label={`Edit ${label}`}
+                aria-expanded={open}
+                onClick={onToggle}
+              >
+                <img src={pen18} alt="" width={18} height={18} />
+              </button>
+            </div>
+          )}
         </>
       ) : null}
       {open && question ? (
@@ -638,6 +650,8 @@ function LessonStats() {
   const [editId, setEditId] = useState(null);
   const [listened, setListened] = useState(10);
   const [readTimes, setReadTimes] = useState(10);
+  const [inlineListened, setInlineListened] = useState(10);
+  const [inlineRead, setInlineRead] = useState(10);
   function toggleEdit(id) {
     setEditId((current) => (current === id ? null : id));
   }
@@ -689,6 +703,31 @@ function LessonStats() {
           open={editId === "read"}
           onToggle={() => toggleEdit("read")}
           onClose={() => setEditId(null)}
+          icon={<img src={statWords} alt="" width={24} height={24} />}
+        />
+      </div>
+      <div className="stats-lesson-row">
+        <LessonTile
+          label="Listened"
+          value={formatListenTime(scaledAmount(LISTENED_SECONDS, inlineListened))}
+          footer={formatMultiple(inlineListened)}
+          tenths={inlineListened}
+          onTenths={setInlineListened}
+          inline
+          icon={(
+            <span className="stats-glyph">
+              <img src={statListenRing} alt="" width={24} height={24} />
+              <img className="is-listen" src={statListenMark} alt="" width={11} height={10} />
+            </span>
+          )}
+        />
+        <LessonTile
+          label="Read"
+          value={formatReadWords(scaledAmount(READ_WORDS, inlineRead))}
+          footer={formatMultiple(inlineRead)}
+          tenths={inlineRead}
+          onTenths={setInlineRead}
+          inline
           icon={<img src={statWords} alt="" width={24} height={24} />}
         />
       </div>

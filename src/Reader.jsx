@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Clock,
   FileCheck,
+  FileText,
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
@@ -49,8 +50,12 @@ import {
   Repeat2,
   RefreshCcw,
   RefreshCw,
+  RotateCcw,
+  RotateCw,
   Reply,
   Settings,
+  SkipBack,
+  SkipForward,
   StepForward,
   SquarePen,
   Timer,
@@ -103,10 +108,6 @@ import youtubeWordmark from "../assets/youtube-wordmark.png";
 import lynxIcon from "../assets/lynx_icon_light.png";
 import lynxIconOnDark from "../assets/lynx-icon-on-dark.png";
 import replayIcon from "../assets/replay_10.svg";
-import skipBackIcon from "../assets/skip_back_5.svg";
-import skipForwardIcon from "../assets/skip_forward_5.svg";
-import playlistSkipBack from "../assets/playlist-skip-back.svg";
-import playlistSkipForward from "../assets/playlist-skip-forward.svg";
 import reviewIcon from "../assets/review_icon_light.png";
 import reviewIconOnDark from "../assets/review-icon-on-dark.png";
 import lingqIcon from "../assets/LingQ-Icon.png";
@@ -587,7 +588,7 @@ const LESSON_TYPES = [
   { id: "both", label: "Audio & Video" },
 ];
 
-function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, onResetPassed, onResetHint, onClose }) {
+function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, inPlaylist, onPlaylist, centeredPlayer, onCenteredPlayer, onResetPassed, onResetHint, onClose }) {
   return (
     <div className="demo-settings-layer" onClick={onClose}>
       <div
@@ -628,6 +629,28 @@ function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, onRese
             </button>
             <button type="button" role="radio" aria-checked={panelTabs} className={panelTabs ? "is-selected" : ""} onClick={() => onPanelTabs(true)}>
               Tabs
+            </button>
+          </div>
+        </div>
+        <div className="demo-type">
+          <p id="demo-playlist-label">Playlist</p>
+          <div role="radiogroup" aria-labelledby="demo-playlist-label">
+            <button type="button" role="radio" aria-checked={inPlaylist} className={inPlaylist ? "is-selected" : ""} onClick={() => onPlaylist(true)}>
+              In a playlist
+            </button>
+            <button type="button" role="radio" aria-checked={!inPlaylist} className={inPlaylist ? "" : "is-selected"} onClick={() => onPlaylist(false)}>
+              Not in a playlist
+            </button>
+          </div>
+        </div>
+        <div className="demo-type">
+          <p id="demo-player-label">Player</p>
+          <div role="radiogroup" aria-labelledby="demo-player-label">
+            <button type="button" role="radio" aria-checked={!centeredPlayer} className={centeredPlayer ? "" : "is-selected"} onClick={() => onCenteredPlayer(false)}>
+              Default
+            </button>
+            <button type="button" role="radio" aria-checked={centeredPlayer} className={centeredPlayer ? "is-selected" : ""} onClick={() => onCenteredPlayer(true)}>
+              Centered
             </button>
           </div>
         </div>
@@ -1420,12 +1443,21 @@ function formatAudioTime(seconds) {
 function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
   const trackRef = useRef(null);
   const scrubbingRef = useRef(false);
+  const [hoverTime, setHoverTime] = useState(null);
 
-  function seek(clientX) {
-    const rect = trackRef.current.getBoundingClientRect();
-    if (!rect.width) return;
+  function timeAt(clientX) {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect?.width) return null;
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    onScrub(ratio * duration);
+    return ratio * duration;
+  }
+
+  function preview(event) {
+    const next = timeAt(event.clientX);
+    if (next == null) return;
+    if (window.matchMedia("(min-width: 768px)").matches) setHoverTime(next);
+    if (!scrubbingRef.current) return;
+    onScrub(next);
   }
 
   function beginScrub(event) {
@@ -1436,18 +1468,20 @@ function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
     } catch {
       /* Pointer capture needs a real pointer. */
     }
-    seek(event.clientX);
+    preview(event);
   }
 
-  function moveScrub(event) {
-    if (!scrubbingRef.current) return;
-    seek(event.clientX);
-  }
-
-  function endScrub() {
+  function endScrub(event) {
     if (!scrubbingRef.current) return;
     scrubbingRef.current = false;
     onScrubbing(false);
+    const rect = trackRef.current?.getBoundingClientRect();
+    const outside = !rect
+      || event.clientX < rect.left
+      || event.clientX > rect.right
+      || event.clientY < rect.top - 12
+      || event.clientY > rect.bottom + 12;
+    if (outside) setHoverTime(null);
   }
 
   function onKeyDown(event) {
@@ -1475,7 +1509,11 @@ function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
         aria-valuenow={Math.round(time)}
         aria-valuetext={`${formatAudioTime(time)} of ${formatAudioTime(duration)}`}
         onPointerDown={beginScrub}
-        onPointerMove={moveScrub}
+        onPointerEnter={preview}
+        onPointerMove={preview}
+        onPointerLeave={() => {
+          if (!scrubbingRef.current) setHoverTime(null);
+        }}
         onPointerUp={endScrub}
         onPointerCancel={endScrub}
         onKeyDown={onKeyDown}
@@ -1484,9 +1522,20 @@ function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
       >
         <span style={{ width: `${(time / duration) * 100}%` }} />
       </div>
-      <div className="audio-bar-hover-tip" style={{ "--playhead": `${(time / duration) * 100}%` }} aria-hidden="true">
+      <div
+        className="audio-bar-hover-tip"
+        style={{
+          "--playhead": `${(time / duration) * 100}%`,
+          "--hover": `${((hoverTime ?? time) / duration) * 100}%`,
+        }}
+        aria-hidden="true"
+      >
         <span className="audio-bar-thumb" />
-        <span className="audio-bar-hover-label">{`${formatAudioTime(time)} / ${formatAudioTime(duration)}`}</span>
+        <span className="audio-bar-hover-label">{formatAudioTime(hoverTime ?? time)}</span>
+      </div>
+      <div className="audio-bar-edge-times" aria-hidden="true">
+        <span>{formatAudioTime(0)}</span>
+        <span>{formatAudioTime(duration)}</span>
       </div>
     </div>
   );
@@ -1496,9 +1545,9 @@ const PLAYBACK_DROP_ORDER = ["loop", "speed", "timer", "advance", "layout", "the
 
 function fitPlaybackActions(row, hasVideo) {
   if (!row || getComputedStyle(row).display === "none") return null;
-  const leading = row.querySelector(".audio-bar-leading");
-  const trailing = row.querySelector(".audio-bar-trailing");
-  if (!leading || !trailing) return null;
+  const left = row.querySelector(".audio-bar-leading, .audio-bar-side.is-left");
+  const right = row.querySelector(".audio-bar-trailing, .audio-bar-side.is-right");
+  if (!left || !right) return null;
   const buttons = PLAYBACK_DROP_ORDER
     .filter((id) => id !== "theater" || hasVideo)
     .map((id) => row.querySelector(`[data-playback="${id}"]`))
@@ -1507,9 +1556,13 @@ function fitPlaybackActions(row, hasVideo) {
     button.hidden = false;
   });
   const hidden = [];
+  const centered = row.classList.contains("is-centered");
   for (const button of buttons) {
-    const gap = row.clientWidth - leading.offsetWidth - trailing.offsetWidth;
-    if (gap >= 8) break;
+    const used = centered
+      ? [".audio-bar-side.is-left .audio-bar-edge-tools", ".audio-bar-side.is-left .audio-bar-beside", ":scope > .audio-bar-pause", ".audio-bar-side.is-right .audio-bar-beside", ".audio-bar-side.is-right .audio-bar-edge-tools"]
+        .reduce((sum, selector) => sum + (row.querySelector(selector)?.offsetWidth ?? 0), 0)
+      : left.offsetWidth + right.offsetWidth;
+    if (row.clientWidth - used >= (centered ? 32 : 8)) break;
     button.hidden = true;
     hidden.push(button.dataset.playback);
   }
@@ -1671,6 +1724,8 @@ export default function Reader() {
   const [theaterLine, setTheaterLine] = useState(null);
   const [theaterView, setTheaterView] = useState(null);
   const [lessonType, setLessonType] = useState("video");
+  const [inPlaylist, setInPlaylist] = useState(true);
+  const [centeredPlayer, setCenteredPlayer] = useState(false);
   const [media, setMedia] = useState("video");
   const [videoClosed, setVideoClosed] = useState(false);
   const [playMenu, setPlayMenu] = useState(false);
@@ -1735,7 +1790,7 @@ export default function Reader() {
       observer.disconnect();
       window.removeEventListener("resize", fit);
     };
-  }, [playerOpen, lessonHasVideo, theater, wide, mode]);
+  }, [playerOpen, lessonHasVideo, theater, wide, mode, inPlaylist, centeredPlayer]);
   const [audioTime, setAudioTime] = useState(3 * 60 + 30);
   const [playlistLesson, setPlaylistLesson] = useState(1);
   const [revealPlaying, setRevealPlaying] = useState(0);
@@ -5613,19 +5668,129 @@ export default function Reader() {
                 onScrub={setAudioTime}
                 onScrubbing={setScrubbing}
               />
-              <div className="audio-bar-row audio-bar-desktop" ref={desktopPlayerRef}>
+              <div className={`audio-bar-row audio-bar-desktop${centeredPlayer ? " is-centered" : ""}`} ref={desktopPlayerRef}>
+                {centeredPlayer ? (
+                  <>
+                    <div className="audio-bar-side is-left">
+                      <div className="audio-bar-edge-tools">
+                      <span className="player-menu-anchor">
+                        <button type="button" className="audio-bar-control" aria-label="More audio options" aria-expanded={playerMenu} onClick={() => setPlayerMenu((open) => !open)}>
+                          <EllipsisVertical size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                        {playerMenu ? (
+                          <PlayerOptionsMenu {...audioMenuProps} />
+                        ) : null}
+                      </span>
+                      {lessonHasVideo ? (
+                        <button type="button" className={`audio-bar-control audio-bar-theater${theater ? " is-on" : ""}`} data-playback="theater" hidden={droppedPlayback.includes("theater")} aria-label={theater ? "Exit theater mode" : "Theater mode"} aria-pressed={theater} onClick={toggleTheater}>
+                          {theater ? <Minimize size={20} strokeWidth={1.5} absoluteStrokeWidth /> : <Maximize size={20} strokeWidth={1.5} absoluteStrokeWidth />}
+                        </button>
+                      ) : null}
+                      {lessonHasVideo && !theater && wide ? (
+                        <button type="button" className="audio-bar-control" data-playback="layout" hidden={droppedPlayback.includes("layout")} aria-label={split ? "Landscape" : "Portrait"} onClick={() => chooseLayout(!split)}>
+                          <Rows2 className={`audio-bar-layout-icon${split ? " is-landscape" : ""}`} size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : null}
+                      </div>
+                    <div className="audio-bar-beside">
+                      {wide && !inPlaylist ? (
+                        <button type="button" className="audio-bar-control audio-bar-timer" data-playback="timer" hidden={droppedPlayback.includes("timer")} aria-label="Timer">
+                          <Timer size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : null}
+                      {wide ? (
+                        <button type="button" className="audio-bar-speed" data-playback="speed" hidden={droppedPlayback.includes("speed")} aria-label="Playback speed">1x</button>
+                      ) : null}
+                      {inPlaylist ? (
+                        <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Previous lesson" disabled={playlistLesson <= 1} onClick={() => setPlaylistLesson((lesson) => Math.max(1, lesson - 1))}>
+                          <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : null}
+                      <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
+                        <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
+                    {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
+                  </button>
+                  <div className="audio-bar-side is-right">
+                    <div className="audio-bar-beside">
+                      <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
+                        <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                      </button>
+                      {inPlaylist ? (
+                        <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
+                          <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : wide ? (
+                        <button type="button" className={`audio-bar-control audio-bar-loop${loopAudio ? " is-on" : ""}`} data-playback="loop" hidden={droppedPlayback.includes("loop")} aria-label="Loop audio" aria-pressed={loopAudio} onClick={toggleLoopAudio}>
+                          <Repeat2 size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : null}
+                      {wide && (!inPlaylist || mode === "page" || mode === "sentence") ? (
+                        <button type="button" className={`audio-bar-control audio-bar-advance${autoAdvance ? " is-on" : ""}`} data-playback="advance" hidden={droppedPlayback.includes("advance")} aria-label="Auto-advance" aria-pressed={autoAdvance} onClick={toggleAutoAdvance}>
+                          <StepForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : wide && mode === "scroll" ? (
+                        <button type="button" className={`audio-bar-control audio-bar-loop${loopAudio ? " is-on" : ""}`} data-playback="loop" hidden={droppedPlayback.includes("loop")} aria-label="Loop audio" aria-pressed={loopAudio} onClick={toggleLoopAudio}>
+                          <Repeat2 size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="audio-bar-edge-tools">
+                      <div className="audio-bar-nav">
+                        <div className={`audio-bar-reading${theater ? " is-hidden" : ""}`} inert={theater ? true : undefined}>
+                          <div className="audio-bar-reading-clip">
+                            <span className="mode-anchor">
+                              <button type="button" className="audio-bar-mode" aria-label="Reading mode" aria-expanded={modeMenu} onClick={() => setModeMenu((open) => !open)}>
+                                {modeIcon(mode, 24)}
+                              </button>
+                              {modeMenu ? <ModeMenu mode={mode} onChoose={chooseMode} /> : null}
+                            </span>
+                          </div>
+                        </div>
+                        {theater ? null : (
+                          <span className="vocab-split audio-bar-vocab">
+                            <button type="button" className="vocab-button" aria-label="Vocabulary" onClick={startDefaultReview}>
+                              <span className="audio-bar-vocab-mark">
+                                <img className="is-light" src={reviewIcon} alt="" width={24} height={24} />
+                                <img className="is-dark" src={reviewIconOnDark} alt="" width={24} height={24} />
+                              </span>
+                            </button>
+                          </span>
+                        )}
+                        <button type="button" className="audio-bar-lynx" aria-label={lynxOpen ? "Close Lynx" : "Ask Lynx AI"} aria-pressed={lynxOpen} onClick={toggleLynx}>
+                          <span className="audio-bar-lynx-mark">
+                            <img className="is-light" src={lynxIcon} alt="" width={24} height={24} />
+                            <img className="is-dark" src={lynxIconOnDark} alt="" width={24} height={24} />
+                          </span>
+                        </button>
+                      </div>
+                      <span className="audio-bar-divider" aria-hidden="true" />
+                      <div className="audio-bar-edge">
+                        <button type="button" className="audio-bar-control audio-bar-close" aria-label={lessonHasVideo && media === "video" ? "Dismiss video" : "Dismiss audio"} onClick={dismissPlayer}>
+                          <X size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        </button>
+                      </div>
+                    </div>
+                    </div>
+                  </>
+                ) : (
+                <>
                 <div className="audio-bar-leading">
                   <div className="audio-bar-transport">
                     <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                       {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                     </button>
                     <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
-                      <img src={skipBackIcon} alt="" width={20} height={20} />
+                      <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
                     </button>
                     <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
-                      <img src={skipForwardIcon} alt="" width={20} height={20} />
+                      <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
                     </button>
                   </div>
+                  {inPlaylist ? (
                   <span className="audio-bar-time">
                     <button
                       type="button"
@@ -5634,9 +5799,12 @@ export default function Reader() {
                       disabled={playlistLesson <= 1}
                       onClick={() => setPlaylistLesson((lesson) => Math.max(1, lesson - 1))}
                     >
-                      <img src={playlistSkipBack} alt="" width={20} height={20} />
+                      <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
                     </button>
-                    <span className="audio-bar-lesson-label">{`Lesson ${playlistLesson} of 20`}</span>
+                    <span className="audio-bar-lesson-label" aria-label={`Lesson ${playlistLesson} of 20`}>
+                      <FileText size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                      <span>{`${playlistLesson} of 20`}</span>
+                    </span>
                     <button
                       type="button"
                       className="audio-bar-lesson-skip"
@@ -5644,9 +5812,10 @@ export default function Reader() {
                       disabled={playlistLesson >= 20}
                       onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}
                     >
-                      <img src={playlistSkipForward} alt="" width={20} height={20} />
+                      <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
                     </button>
                   </span>
+                  ) : null}
                 </div>
                 <div className="audio-bar-trailing">
                   <div className="audio-bar-playback">
@@ -5719,17 +5888,19 @@ export default function Reader() {
                     </button>
                   </div>
                 </div>
+                </>
+                )}
               </div>
               <div className="audio-bar-phone">
                 <div className="audio-bar-transport">
                   <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
-                    <img src={skipBackIcon} alt="" width={20} height={20} />
+                    <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
                   </button>
                   <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
                   <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
-                    <img src={skipForwardIcon} alt="" width={20} height={20} />
+                    <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
                   </button>
                 </div>
                 <div className="audio-bar-secondary">
@@ -5988,6 +6159,10 @@ export default function Reader() {
           onLessonType={chooseLessonType}
           panelTabs={panelTabs}
           onPanelTabs={choosePanelTabs}
+          inPlaylist={inPlaylist}
+          onPlaylist={setInPlaylist}
+          centeredPlayer={centeredPlayer}
+          onCenteredPlayer={setCenteredPlayer}
           onResetPassed={() => {
             passedRef.current = [];
             savePassed([]);

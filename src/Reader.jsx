@@ -51,7 +51,7 @@ import {
   RefreshCw,
   Reply,
   Settings,
-  SkipForward,
+  StepForward,
   SquarePen,
   Timer,
   Undo2,
@@ -105,6 +105,8 @@ import lynxIconOnDark from "../assets/lynx-icon-on-dark.png";
 import replayIcon from "../assets/replay_10.svg";
 import skipBackIcon from "../assets/skip_back_5.svg";
 import skipForwardIcon from "../assets/skip_forward_5.svg";
+import playlistSkipBack from "../assets/playlist-skip-back.svg";
+import playlistSkipForward from "../assets/playlist-skip-forward.svg";
 import reviewIcon from "../assets/review_icon_light.png";
 import reviewIconOnDark from "../assets/review-icon-on-dark.png";
 import lingqIcon from "../assets/LingQ-Icon.png";
@@ -923,7 +925,7 @@ function ReaderOptionsMenu({ mode, showTranslation, onToggleTranslation, showDic
         trailing: { type: "toggle", on: showTranslation },
       }) : null,
       row("refresh-translations", "Refresh Translations", menuGlyph(RefreshCcw)),
-      mode === "page" || mode === "sentence" ? row("auto-advance", "Auto-advance", menuGlyph(SkipForward), {
+      mode === "page" || mode === "sentence" ? row("auto-advance", "Auto-advance", menuGlyph(StepForward), {
         keepOpen: true,
         onClick: onToggleAutoAdvance,
         trailing: { type: "toggle", on: autoAdvance },
@@ -1134,7 +1136,7 @@ function PlayerOptionsMenu({
             <span className={`menu-toggle${loopAudio ? " is-on" : ""}`} aria-hidden="true"><span /></span>
           </MenuRow>
         ) : null}
-        <MenuRow icon={<SkipForward size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Auto-advance" onClick={onAutoAdvance}>
+        <MenuRow icon={<StepForward size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Auto-advance" onClick={onAutoAdvance}>
           <span className={`menu-toggle${autoAdvance ? " is-on" : ""}`} aria-hidden="true"><span /></span>
         </MenuRow>
       </div>
@@ -1482,6 +1484,10 @@ function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
       >
         <span style={{ width: `${(time / duration) * 100}%` }} />
       </div>
+      <div className="audio-bar-hover-tip" style={{ "--playhead": `${(time / duration) * 100}%` }} aria-hidden="true">
+        <span className="audio-bar-thumb" />
+        <span className="audio-bar-hover-label">{`${formatAudioTime(time)} / ${formatAudioTime(duration)}`}</span>
+      </div>
     </div>
   );
 }
@@ -1503,7 +1509,7 @@ function fitPlaybackActions(row, hasVideo) {
   const hidden = [];
   for (const button of buttons) {
     const gap = row.clientWidth - leading.offsetWidth - trailing.offsetWidth;
-    if (gap >= 16) break;
+    if (gap >= 8) break;
     button.hidden = true;
     hidden.push(button.dataset.playback);
   }
@@ -1731,6 +1737,7 @@ export default function Reader() {
     };
   }, [playerOpen, lessonHasVideo, theater, wide, mode]);
   const [audioTime, setAudioTime] = useState(3 * 60 + 30);
+  const [playlistLesson, setPlaylistLesson] = useState(1);
   const [revealPlaying, setRevealPlaying] = useState(0);
   const [pageFill, setPageFill] = useState(null);
   const [playingOutOfView, setPlayingOutOfView] = useState(false);
@@ -5620,9 +5627,25 @@ export default function Reader() {
                     </button>
                   </div>
                   <span className="audio-bar-time">
-                    <span className="audio-bar-time-current">{formatAudioTime(audioTime)}</span>
-                    <span className="audio-bar-time-sep">/</span>
-                    <span className="audio-bar-time-rest">{formatAudioTime(AUDIO_DURATION)}</span>
+                    <button
+                      type="button"
+                      className="audio-bar-lesson-skip"
+                      aria-label="Previous lesson"
+                      disabled={playlistLesson <= 1}
+                      onClick={() => setPlaylistLesson((lesson) => Math.max(1, lesson - 1))}
+                    >
+                      <img src={playlistSkipBack} alt="" width={20} height={20} />
+                    </button>
+                    <span className="audio-bar-lesson-label">{`Lesson ${playlistLesson} of 20`}</span>
+                    <button
+                      type="button"
+                      className="audio-bar-lesson-skip"
+                      aria-label="Next lesson"
+                      disabled={playlistLesson >= 20}
+                      onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}
+                    >
+                      <img src={playlistSkipForward} alt="" width={20} height={20} />
+                    </button>
                   </span>
                 </div>
                 <div className="audio-bar-trailing">
@@ -5632,7 +5655,7 @@ export default function Reader() {
                     </button>
                     {mode === "page" || mode === "sentence" ? (
                       <button type="button" className={`audio-bar-control audio-bar-advance${autoAdvance ? " is-on" : ""}`} data-playback="advance" hidden={droppedPlayback.includes("advance")} aria-label="Auto-advance" aria-pressed={autoAdvance} onClick={toggleAutoAdvance}>
-                        <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                        <StepForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
                       </button>
                     ) : null}
                     <button type="button" className="audio-bar-speed" data-playback="speed" hidden={droppedPlayback.includes("speed")} aria-label="Playback speed">1x</button>
@@ -5726,7 +5749,7 @@ export default function Reader() {
                       </button>
                       {mode === "page" || mode === "sentence" ? (
                         <button type="button" className={`audio-bar-control audio-bar-advance${autoAdvance ? " is-on" : ""}`} aria-label="Auto-advance" aria-pressed={autoAdvance} onClick={toggleAutoAdvance}>
-                          <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                          <StepForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
                         </button>
                       ) : null}
                     </div>

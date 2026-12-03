@@ -646,11 +646,11 @@ function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, inPlay
         <div className="demo-type">
           <p id="demo-player-label">Player</p>
           <div role="radiogroup" aria-labelledby="demo-player-label">
-            <button type="button" role="radio" aria-checked={!centeredPlayer} className={centeredPlayer ? "" : "is-selected"} onClick={() => onCenteredPlayer(false)}>
-              Default
-            </button>
             <button type="button" role="radio" aria-checked={centeredPlayer} className={centeredPlayer ? "is-selected" : ""} onClick={() => onCenteredPlayer(true)}>
               Centered
+            </button>
+            <button type="button" role="radio" aria-checked={!centeredPlayer} className={centeredPlayer ? "" : "is-selected"} onClick={() => onCenteredPlayer(false)}>
+              Default
             </button>
           </div>
         </div>
@@ -1725,7 +1725,7 @@ export default function Reader() {
   const [theaterView, setTheaterView] = useState(null);
   const [lessonType, setLessonType] = useState("video");
   const [inPlaylist, setInPlaylist] = useState(true);
-  const [centeredPlayer, setCenteredPlayer] = useState(false);
+  const [centeredPlayer, setCenteredPlayer] = useState(true);
   const [media, setMedia] = useState("video");
   const [videoClosed, setVideoClosed] = useState(false);
   const [playMenu, setPlayMenu] = useState(false);

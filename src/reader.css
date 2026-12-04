@@ -4314,6 +4314,8 @@ html.split-motion::view-transition-new(split-text) {
 }
 
 .audio-bar-row {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5076,6 +5078,68 @@ html.split-motion::view-transition-new(split-text) {
     width: 48px;
     height: 48px;
     padding: 0;
+  }
+
+  .audio-bar-row.audio-bar-desktop.is-centered.is-light {
+    display: block;
+    position: relative;
+    min-height: 48px;
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transform: translate(-50%, -50%);
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-center .audio-bar-control,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-center .audio-bar-lesson-skip {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-side.is-left,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-side.is-right {
+    position: absolute;
+    top: 50%;
+    width: max-content;
+    min-width: max-content;
+    transform: translateY(-50%);
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-side.is-left {
+    left: 0;
+    right: auto;
+    justify-content: flex-start;
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-side.is-right {
+    right: 0;
+    left: auto;
+    justify-content: flex-end;
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-mode,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-lynx,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-vocab .vocab-button,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-close {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .audio-bar-desktop.is-centered.is-light .audio-bar-mode > :first-child,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-lynx-mark,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-lynx-mark img,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-vocab-mark,
+  .audio-bar-desktop.is-centered.is-light .audio-bar-vocab-mark img {
+    width: 24px;
+    height: 24px;
   }
 }
 

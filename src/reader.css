@@ -4408,7 +4408,6 @@ html.split-motion::view-transition-new(split-text) {
 
 .audio-bar-playback > [hidden],
 .audio-bar-tools [hidden],
-.audio-bar-beside [hidden],
 .audio-bar-side [hidden] {
   display: none !important;
 }
@@ -5087,15 +5086,7 @@ html.split-motion::view-transition-new(split-text) {
     margin-right: 0;
   }
 
-  .audio-bar-row.audio-bar-desktop.is-centered {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-  }
-
   .audio-bar-desktop.is-centered .audio-bar-side,
-  .audio-bar-desktop.is-centered .audio-bar-beside,
   .audio-bar-desktop.is-centered .audio-bar-edge-tools,
   .audio-bar-desktop.is-centered .audio-bar-side .audio-bar-nav {
     display: flex;
@@ -5109,7 +5100,6 @@ html.split-motion::view-transition-new(split-text) {
     min-width: 0;
   }
 
-  .audio-bar-desktop.is-centered .audio-bar-beside,
   .audio-bar-desktop.is-centered .audio-bar-edge-tools {
     flex-shrink: 0;
   }
@@ -5118,13 +5108,6 @@ html.split-motion::view-transition-new(split-text) {
   .audio-bar-desktop.is-centered .audio-bar-side.is-left .player-menu {
     right: auto;
     left: 0;
-  }
-  .audio-bar-desktop.is-centered .audio-bar-beside .audio-bar-control,
-  .audio-bar-desktop.is-centered .audio-bar-beside .audio-bar-speed,
-  .audio-bar-desktop.is-centered .audio-bar-beside .audio-bar-lesson-skip {
-    width: 48px;
-    height: 48px;
-    padding: 0;
   }
 
   .audio-bar-row.audio-bar-desktop.is-centered.is-light {

@@ -1073,6 +1073,7 @@ img {
 .player-menu.reader-menu,
 .mode-menu.reader-menu,
 .vocab-menu.reader-menu,
+.skip-menu.reader-menu,
 .reader-menu.is-sheet {
   display: block;
 }
@@ -1233,6 +1234,39 @@ button.reader-menu-lesson:hover {
   z-index: 12;
   max-height: min(560px, calc(100vh - 96px));
   overflow: auto;
+}
+
+.skip-control {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.skip-menu.reader-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: auto;
+  z-index: 12;
+  width: max-content;
+  min-width: 180px;
+  padding: 0;
+}
+
+.skip-control.is-forward .skip-menu.reader-menu {
+  left: auto;
+  right: 0;
+}
+
+.skip-menu-check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.reader-menu-item svg.skip-menu-icon {
+  width: 20px;
+  height: 20px;
 }
 
 .reader-menu-row {
@@ -3952,7 +3986,8 @@ html.split-motion::view-transition-new(split-text) {
   padding: 0;
 }
 
-.reader-footer:has(.mode-menu) {
+.reader-footer:has(.mode-menu),
+.reader-footer:has(.skip-menu) {
   z-index: 5;
 }
 
@@ -4302,10 +4337,18 @@ html.split-motion::view-transition-new(split-text) {
   left: 0;
 }
 
-.audio-bar-progress span {
+.audio-bar-progress .audio-bar-fill {
   display: block;
   height: 4px;
   background: linear-gradient(90deg, #2e75cd 0%, #4e8ad6 76.923%);
+}
+
+.audio-bar-seek-preview {
+  position: absolute;
+  top: 0;
+  height: 4px;
+  background: #d1d6d9;
+  pointer-events: none;
 }
 
 .audio-bar-hover-tip,
@@ -4746,6 +4789,10 @@ html.split-motion::view-transition-new(split-text) {
 
 .reader.is-theater .audio-bar-progress {
   background: #262b30;
+}
+
+.reader.is-theater .audio-bar-seek-preview {
+  background: #49525b;
 }
 
 .reader.is-theater .audio-bar-float-times {

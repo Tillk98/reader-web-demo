@@ -14,6 +14,7 @@ import {
   BookOpen,
   CaseSensitive,
   Captions,
+  Check,
   ChartColumn,
   ChevronDown,
   Clock,
@@ -50,8 +51,6 @@ import {
   Repeat2,
   RefreshCcw,
   RefreshCw,
-  RotateCcw,
-  RotateCw,
   Reply,
   Settings,
   SkipBack,
@@ -107,7 +106,7 @@ import theaterSuggested from "../assets/theater-suggested.jpg";
 import youtubeWordmark from "../assets/youtube-wordmark.png";
 import lynxIcon from "../assets/lynx_icon_light.png";
 import lynxIconOnDark from "../assets/lynx-icon-on-dark.png";
-import replayIcon from "../assets/replay_10.svg";
+import { RotateCcw5, RotateCcw10, RotateCcw15, RotateCcw30, RotateCw5, RotateCw10, RotateCw15, RotateCw30 } from "../skip-icons.tsx";
 import reviewIcon from "../assets/review_icon_light.png";
 import reviewIconOnDark from "../assets/review-icon-on-dark.png";
 import lingqIcon from "../assets/LingQ-Icon.png";
@@ -562,6 +561,116 @@ function useMinWidth(minWidth) {
 
 function useIsWide() {
   return useMinWidth(1025);
+}
+
+const SKIP_INTERVALS = [5, 10, 15, 30];
+const SKIP_ICONS = {
+  back: { 5: RotateCcw5, 10: RotateCcw10, 15: RotateCcw15, 30: RotateCcw30 },
+  forward: { 5: RotateCw5, 10: RotateCw10, 15: RotateCw15, 30: RotateCw30 },
+};
+
+function SkipControl({ direction, seconds, onSeconds, className }) {
+  const [open, setOpen] = useState(false);
+  const hold = useRef(null);
+  const origin = useRef(null);
+  const held = useRef(false);
+  const wasOpen = useRef(false);
+  const Icon = SKIP_ICONS[direction][seconds];
+  const label = `${direction === "back" ? "Back" : "Forward"} ${seconds} seconds`;
+
+  function clearHold() {
+    clearTimeout(hold.current);
+    hold.current = null;
+  }
+
+  useEffect(() => () => clearHold(), []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onPointerDown(event) {
+      if (event.target.closest?.(".skip-menu, .skip-control")) return;
+      setOpen(false);
+    }
+    function onKeyDown(event) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span className={`skip-control${direction === "forward" ? " is-forward" : ""}`}>
+      <button
+        type="button"
+        className={className}
+        aria-label={label}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onPointerDown={(event) => {
+          if (event.button != null && event.button !== 0) return;
+          wasOpen.current = open;
+          held.current = false;
+          origin.current = { x: event.clientX, y: event.clientY };
+          clearHold();
+          hold.current = setTimeout(() => {
+            held.current = true;
+            setOpen(true);
+          }, 400);
+        }}
+        onPointerMove={(event) => {
+          if (!origin.current || !hold.current) return;
+          if (Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 8) clearHold();
+        }}
+        onPointerUp={() => {
+          clearHold();
+          if (wasOpen.current && !held.current) setOpen(false);
+        }}
+        onPointerCancel={() => clearHold()}
+        onPointerLeave={() => {
+          if (!held.current) clearHold();
+        }}
+        onClick={(event) => {
+          if (!held.current) return;
+          event.preventDefault();
+          event.stopPropagation();
+          held.current = false;
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth />
+      </button>
+      {open ? (
+        <div className="skip-menu reader-menu" role="menu" aria-label={direction === "back" ? "Back interval" : "Forward interval"}>
+          <div className="reader-menu-group">
+            {SKIP_INTERVALS.map((step) => {
+              const StepIcon = SKIP_ICONS[direction][step];
+              const selected = step === seconds;
+              return (
+                <MenuRow
+                  key={step}
+                  role="menuitemradio"
+                  checked={selected}
+                  current={selected}
+                  icon={<StepIcon className="skip-menu-icon" size={20} strokeWidth={1.5} absoluteStrokeWidth />}
+                  label={`${step} seconds`}
+                  onClick={() => {
+                    onSeconds(step);
+                    setOpen(false);
+                  }}
+                >
+                  {selected ? <Check size={16} strokeWidth={1.5} absoluteStrokeWidth /> : <span className="skip-menu-check" aria-hidden="true" />}
+                </MenuRow>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </span>
+  );
 }
 
 function MenuRow({ icon, label, onClick, children, destructive, role, checked, current }) {
@@ -1523,7 +1632,16 @@ function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
         onKeyUp={() => onScrubbing(false)}
         onBlur={() => onScrubbing(false)}
       >
-        <span style={{ width: `${(time / duration) * 100}%` }} />
+        <span className="audio-bar-fill" style={{ width: `${(time / duration) * 100}%` }} />
+        {hoverTime != null && hoverTime > time ? (
+          <span
+            className="audio-bar-seek-preview"
+            style={{
+              left: `${(time / duration) * 100}%`,
+              width: `${((hoverTime - time) / duration) * 100}%`,
+            }}
+          />
+        ) : null}
       </div>
       <div
         className="audio-bar-hover-tip"
@@ -1740,6 +1858,8 @@ export default function Reader() {
   const [lessonType, setLessonType] = useState("video");
   const [inPlaylist, setInPlaylist] = useState(true);
   const [playerLayout, setPlayerLayout] = useState("light");
+  const [skipBack, setSkipBack] = useState(5);
+  const [skipForward, setSkipForward] = useState(5);
   const [media, setMedia] = useState("video");
   const [videoClosed, setVideoClosed] = useState(false);
   const [playMenu, setPlayMenu] = useState(false);
@@ -5727,15 +5847,11 @@ export default function Reader() {
                           <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
                         </button>
                       ) : null}
-                      <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
-                        <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                      </button>
+                      <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} className="audio-bar-control audio-bar-back" />
                       <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                         {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                       </button>
-                      <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
-                        <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                      </button>
+                      <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} className="audio-bar-control audio-bar-forward" />
                       {inPlaylist ? (
                         <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
                           <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
@@ -5818,9 +5934,7 @@ export default function Reader() {
                           <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
                         </button>
                       ) : null}
-                      <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
-                        <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                      </button>
+                      <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} className="audio-bar-control audio-bar-back" />
                     </div>
                   </div>
                   <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
@@ -5828,9 +5942,7 @@ export default function Reader() {
                   </button>
                   <div className="audio-bar-side is-right">
                     <div className="audio-bar-beside">
-                      <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
-                        <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                      </button>
+                      <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} className="audio-bar-control audio-bar-forward" />
                       {inPlaylist ? (
                         <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
                           <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
@@ -5895,12 +6007,8 @@ export default function Reader() {
                     <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                       {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                     </button>
-                    <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
-                      <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                    </button>
-                    <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
-                      <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                    </button>
+                    <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} className="audio-bar-control audio-bar-back" />
+                    <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} className="audio-bar-control audio-bar-forward" />
                   </div>
                   {inPlaylist ? (
                   <span className="audio-bar-time">
@@ -6005,15 +6113,11 @@ export default function Reader() {
               </div>
               <div className="audio-bar-phone">
                 <div className="audio-bar-transport">
-                  <button type="button" className="audio-bar-control audio-bar-back" aria-label="Back 5 seconds">
-                    <RotateCcw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                  </button>
+                  <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} className="audio-bar-control audio-bar-back" />
                   <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
-                  <button type="button" className="audio-bar-control audio-bar-forward" aria-label="Forward 5 seconds">
-                    <RotateCw size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                  </button>
+                  <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} className="audio-bar-control audio-bar-forward" />
                 </div>
                 <div className="audio-bar-secondary">
                   <div className="audio-bar-actions">
@@ -6054,7 +6158,7 @@ export default function Reader() {
               role="group"
               aria-label="Lesson audio"
               onClick={(event) => {
-                if (event.target.closest("button, .player-menu, .mode-menu, .vocab-menu")) return;
+                if (event.target.closest("button, .player-menu, .mode-menu, .vocab-menu, .skip-menu")) return;
                 openPlayer();
               }}
             >
@@ -6064,9 +6168,7 @@ export default function Reader() {
                   <button type="button" className="audio-player-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
-                  <button type="button" className="audio-player-icon audio-player-back" aria-label="Replay 10 seconds">
-                    <img src={replayIcon} alt="" width={20} height={20} />
-                  </button>
+                  <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} className="audio-player-icon audio-player-back" />
                 </div>
                 <div className="audio-player-tools">
                   <span className="mode-anchor audio-player-mode">

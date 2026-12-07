@@ -566,7 +566,7 @@ function useIsWide() {
 
 const SKIP_INTERVALS = [5, 10, 15, 30];
 
-function SkipControl({ direction, seconds, className }) {
+function SkipControl({ direction, seconds, unit, onSkip, className }) {
   const Icon = direction === "back" ? RotateCcw : RotateCw;
   const [total, setTotal] = useState(0);
   const [stacking, setStacking] = useState(false);
@@ -574,16 +574,28 @@ function SkipControl({ direction, seconds, className }) {
   const timer = useRef(null);
   const frame = useRef(0);
   const open = useRef(false);
+  const sign = direction === "back" ? "−" : "+";
+  const notice = unit
+    ? `${sign} ${total === 1 ? unit[0].toUpperCase() + unit.slice(1) : `${total} ${unit}s`}`
+    : `${sign}${total}`;
 
   useEffect(() => () => {
     clearTimeout(timer.current);
     cancelAnimationFrame(frame.current);
   }, []);
 
+  useEffect(() => {
+    open.current = false;
+    clearTimeout(timer.current);
+    setStacking(false);
+    setTotal(0);
+  }, [unit, seconds]);
+
   function showNotice() {
+    if (onSkip && onSkip() === false) return;
     setStacking(open.current);
     open.current = true;
-    setTotal((current) => current + seconds);
+    setTotal((current) => current + (unit ? 1 : seconds));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       open.current = false;
@@ -601,7 +613,7 @@ function SkipControl({ direction, seconds, className }) {
     <button
       type="button"
       className={`${className} skip-control`}
-      aria-label={`${direction === "back" ? "Back" : "Forward"} ${seconds} seconds`}
+      aria-label={unit ? `${direction === "back" ? "Back" : "Forward"} one ${unit}` : `${direction === "back" ? "Back" : "Forward"} ${seconds} seconds`}
       onClick={showNotice}
     >
       <span className={`skip-icon${spinning ? ` is-spinning is-${direction}` : ""}`}>
@@ -610,7 +622,7 @@ function SkipControl({ direction, seconds, className }) {
       {total ? (
         <span className="skip-notice" role="status">
           <span key={stacking ? total : "open"} className={`skip-notice-value${stacking ? " is-stack" : ""}`}>
-            {`${direction === "back" ? "−" : "+"}${total}`}
+            {notice}
           </span>
         </span>
       ) : null}
@@ -1173,7 +1185,9 @@ function PlayerOptionsMenu({
   showSpeed,
   showTimer,
   skipSeconds,
+  skipUnit,
   onSkipSeconds,
+  onSkipUnit,
   theater,
   onTheater,
   showTheater,
@@ -1334,7 +1348,7 @@ function PlayerOptionsMenu({
   const skipChoices = (
     <div className="reader-menu-group">
       {SKIP_INTERVALS.map((step) => {
-        const selected = step === skipSeconds;
+        const selected = !skipUnit && step === skipSeconds;
         return (
           <MenuRow
             key={step}
@@ -1348,6 +1362,15 @@ function PlayerOptionsMenu({
           </MenuRow>
         );
       })}
+      <MenuRow
+        role="menuitemradio"
+        checked={skipUnit}
+        current={skipUnit}
+        label="Sentence/Paragraph"
+        onClick={onSkipUnit}
+      >
+        {skipUnit ? <Check size={16} strokeWidth={1.5} absoluteStrokeWidth /> : <span className="skip-menu-check" aria-hidden="true" />}
+      </MenuRow>
     </div>
   );
 
@@ -1368,7 +1391,7 @@ function PlayerOptionsMenu({
             <div className="reader-menu-row">
               <button type="button" className="reader-menu-item is-back" onClick={() => setDrill(null)}>
                 <ChevronLeft size={18} strokeWidth={1.5} absoluteStrokeWidth />
-                <span>Skip Time</span>
+                <span>Skip by</span>
               </button>
             </div>
           </div>
@@ -1409,8 +1432,8 @@ function PlayerOptionsMenu({
                 }}
               >
                 <RotateCcw size={16} strokeWidth={1.5} absoluteStrokeWidth />
-                <span>Skip Time</span>
-                <span className="reader-menu-meta">{skipSeconds} seconds</span>
+                <span>Skip by</span>
+                <span className="reader-menu-meta">{skipUnit ? "Sentence/Paragraph" : `${skipSeconds} seconds`}</span>
                 {menuChevron(ChevronRight)}
               </button>
             </div>
@@ -1456,7 +1479,7 @@ function PlayerOptionsMenu({
         </div>
       )}
       {!mobile && skipOpen ? (
-        <div className="reader-submenu" role="menu" aria-label="Skip Time">
+        <div className="reader-submenu" role="menu" aria-label="Skip by">
           {skipChoices}
         </div>
       ) : null}
@@ -1691,6 +1714,17 @@ function scrollUnitForTime(layout, time) {
     else break;
   }
   return match;
+}
+
+function skipUnitStart(layout, time, direction) {
+  const starts = (layout === "paragraphs" ? PARAGRAPH_GROUPS : PARAGRAPHS.map((_, index) => [index]))
+    .map((group) => group[0]);
+  let index = 0;
+  starts.forEach((start, item) => {
+    if (scrollUnitTime(start) <= time + 0.05) index = item;
+  });
+  const next = direction === "forward" ? Math.min(starts.length - 1, index + 1) : Math.max(0, index - 1);
+  return next === index ? null : starts[next];
 }
 
 function contentTopWithin(node, root) {
@@ -2027,6 +2061,7 @@ export default function Reader() {
   const [inPlaylist, setInPlaylist] = useState(true);
   const [playerLayout, setPlayerLayout] = useState("centered");
   const [skipSeconds, setSkipSeconds] = useState(5);
+  const [skipUnit, setSkipUnit] = useState(false);
   const [media, setMedia] = useState("video");
   const [videoClosed, setVideoClosed] = useState(false);
   const [playMenu, setPlayMenu] = useState(false);
@@ -5172,6 +5207,15 @@ export default function Reader() {
     });
   }
 
+  function skipByUnit(direction) {
+    const start = skipUnitStart(textLayout, audioTime, direction);
+    if (start == null) return false;
+    setAudioTime(scrollUnitTime(start));
+    if (mode === "sentence") setSentenceIndex(start);
+    if (theater) setTheaterLine({ paragraphIndex: start, start: 0, end: (lesson[start] || []).length });
+    return true;
+  }
+
   function toggleAutoAdvance() {
     setAutoAdvance((on) => {
       const next = !on;
@@ -5189,7 +5233,12 @@ export default function Reader() {
     showSpeed: true,
     showTimer: true,
     skipSeconds,
-    onSkipSeconds: setSkipSeconds,
+    skipUnit,
+    onSkipSeconds: (seconds) => {
+      setSkipUnit(false);
+      setSkipSeconds(seconds);
+    },
+    onSkipUnit: () => setSkipUnit(true),
     theater,
     onTheater: toggleTheater,
     showTheater: lessonHasVideo,
@@ -6008,11 +6057,11 @@ export default function Reader() {
                           <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
                         </button>
                       ) : null}
-                      <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
+                      <SkipControl direction="back" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("back") : undefined} className="audio-bar-control audio-bar-back" />
                       <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                         {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                       </button>
-                      <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
+                      <SkipControl direction="forward" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("forward") : undefined} className="audio-bar-control audio-bar-forward" />
                       {inPlaylist ? (
                         <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
                           <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
@@ -6067,8 +6116,8 @@ export default function Reader() {
                     <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                       {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                     </button>
-                    <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
-                    <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
+                    <SkipControl direction="back" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("back") : undefined} className="audio-bar-control audio-bar-back" />
+                    <SkipControl direction="forward" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("forward") : undefined} className="audio-bar-control audio-bar-forward" />
                   </div>
                   {inPlaylist ? (
                   <span className="audio-bar-time">
@@ -6178,11 +6227,11 @@ export default function Reader() {
                       <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
                     </button>
                   ) : null}
-                  <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
+                  <SkipControl direction="back" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("back") : undefined} className="audio-bar-control audio-bar-back" />
                   <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
-                  <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
+                  <SkipControl direction="forward" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("forward") : undefined} className="audio-bar-control audio-bar-forward" />
                   {inPlaylist ? (
                     <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
                       <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
@@ -6238,7 +6287,7 @@ export default function Reader() {
                   <button type="button" className="audio-player-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
-                  <SkipControl direction="back" seconds={skipSeconds} className="audio-player-icon audio-player-back" />
+                  <SkipControl direction="back" seconds={skipSeconds} unit={skipUnit ? (textLayout === "sentences" ? "sentence" : "paragraph") : null} onSkip={skipUnit ? () => skipByUnit("back") : undefined} className="audio-player-icon audio-player-back" />
                 </div>
                 <div className="audio-player-tools">
                   <span className="mode-anchor audio-player-mode">

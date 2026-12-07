@@ -5892,6 +5892,11 @@ button:focus-visible {
     gap: 20px;
   }
 
+  .audio-bar-phone .audio-bar-lesson-skip:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
   .audio-bar-control,
   .audio-bar-pause,
   .audio-bar-speed {

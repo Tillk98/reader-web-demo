@@ -6173,11 +6173,21 @@ export default function Reader() {
               </div>
               <div className="audio-bar-phone">
                 <div className="audio-bar-transport">
+                  {inPlaylist ? (
+                    <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Previous lesson" disabled={playlistLesson <= 1} onClick={() => setPlaylistLesson((lesson) => Math.max(1, lesson - 1))}>
+                      <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                    </button>
+                  ) : null}
                   <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
                   <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
                   <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
+                  {inPlaylist ? (
+                    <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
+                      <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                    </button>
+                  ) : null}
                 </div>
                 <div className="audio-bar-secondary">
                   <div className="audio-bar-actions">

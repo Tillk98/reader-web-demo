@@ -108,7 +108,6 @@ import theaterSuggested from "../assets/theater-suggested.jpg";
 import youtubeWordmark from "../assets/youtube-wordmark.png";
 import lynxIcon from "../assets/lynx_icon_light.png";
 import lynxIconOnDark from "../assets/lynx-icon-on-dark.png";
-import { RotateCcw5, RotateCcw10, RotateCcw15, RotateCcw30, RotateCw5, RotateCw10, RotateCw15, RotateCw30 } from "../skip-icons.tsx";
 import reviewIcon from "../assets/review_icon_light.png";
 import reviewIconOnDark from "../assets/review-icon-on-dark.png";
 import lingqIcon from "../assets/LingQ-Icon.png";
@@ -566,117 +565,56 @@ function useIsWide() {
 }
 
 const SKIP_INTERVALS = [5, 10, 15, 30];
-const SKIP_ICONS = {
-  back: { 5: RotateCcw5, 10: RotateCcw10, 15: RotateCcw15, 30: RotateCcw30 },
-  forward: { 5: RotateCw5, 10: RotateCw10, 15: RotateCw15, 30: RotateCw30 },
-};
 
-function SkipControl({ direction, seconds, onSeconds, menu, onMenu, custom, className }) {
-  const open = custom && menu === direction;
-  const Icon = custom ? SKIP_ICONS[direction][seconds] : direction === "back" ? RotateCcw : RotateCw;
-  function setOpen(next) {
-    onMenu(next ? direction : null);
+function SkipControl({ direction, seconds, className }) {
+  const Icon = direction === "back" ? RotateCcw : RotateCw;
+  const [total, setTotal] = useState(0);
+  const [stacking, setStacking] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const timer = useRef(null);
+  const frame = useRef(0);
+  const open = useRef(false);
+
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    cancelAnimationFrame(frame.current);
+  }, []);
+
+  function showNotice() {
+    setStacking(open.current);
+    open.current = true;
+    setTotal((current) => current + seconds);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      open.current = false;
+      setStacking(false);
+      setTotal(0);
+    }, 1000);
+    setSpinning(false);
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      frame.current = requestAnimationFrame(() => setSpinning(true));
+    });
   }
-  const hold = useRef(null);
-  const origin = useRef(null);
-  const held = useRef(false);
-  const wasOpen = useRef(false);
-  const label = custom
-    ? `${direction === "back" ? "Back" : "Forward"} ${seconds} seconds`
-    : direction === "back" ? "Back 5 seconds" : "Forward 5 seconds";
-
-  function clearHold() {
-    clearTimeout(hold.current);
-    hold.current = null;
-  }
-
-  useEffect(() => () => clearHold(), []);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    function onPointerDown(event) {
-      if (event.target.closest?.(".skip-menu, .skip-control")) return;
-      setOpen(false);
-    }
-    function onKeyDown(event) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   return (
-    <span className={`skip-control${direction === "forward" ? " is-forward" : ""}`}>
-      <button
-        type="button"
-        className={className}
-        aria-label={label}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onPointerDown={(event) => {
-          if (!custom || (event.button != null && event.button !== 0)) return;
-          wasOpen.current = open;
-          held.current = false;
-          origin.current = { x: event.clientX, y: event.clientY };
-          clearHold();
-          hold.current = setTimeout(() => {
-            held.current = true;
-            setOpen(true);
-          }, 400);
-        }}
-        onPointerMove={(event) => {
-          if (!origin.current || !hold.current) return;
-          if (Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 8) clearHold();
-        }}
-        onPointerUp={() => {
-          clearHold();
-          if (wasOpen.current && !held.current) setOpen(false);
-        }}
-        onPointerCancel={() => clearHold()}
-        onPointerLeave={() => {
-          if (!held.current) clearHold();
-        }}
-        onClick={(event) => {
-          if (!held.current) return;
-          event.preventDefault();
-          event.stopPropagation();
-          held.current = false;
-        }}
-        onContextMenu={(event) => event.preventDefault()}
-      >
+    <button
+      type="button"
+      className={`${className} skip-control`}
+      aria-label={`${direction === "back" ? "Back" : "Forward"} ${seconds} seconds`}
+      onClick={showNotice}
+    >
+      <span className={`skip-icon${spinning ? ` is-spinning is-${direction}` : ""}`}>
         <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth />
-      </button>
-      {open ? (
-        <div className="skip-menu reader-menu" role="menu" aria-label={direction === "back" ? "Back interval" : "Forward interval"}>
-          <div className="reader-menu-group">
-            {SKIP_INTERVALS.map((step) => {
-              const StepIcon = SKIP_ICONS[direction][step];
-              const selected = step === seconds;
-              return (
-                <MenuRow
-                  key={step}
-                  role="menuitemradio"
-                  checked={selected}
-                  current={selected}
-                  icon={<StepIcon className="skip-menu-icon" size={20} strokeWidth={1.5} absoluteStrokeWidth />}
-                  label={`${step} seconds`}
-                  onClick={() => {
-                    onSeconds(step);
-                    setOpen(false);
-                  }}
-                >
-                  {selected ? <Check size={16} strokeWidth={1.5} absoluteStrokeWidth /> : <span className="skip-menu-check" aria-hidden="true" />}
-                </MenuRow>
-              );
-            })}
-          </div>
-        </div>
+      </span>
+      {total ? (
+        <span className="skip-notice" role="status">
+          <span key={stacking ? total : "open"} className={`skip-notice-value${stacking ? " is-stack" : ""}`}>
+            {`${direction === "back" ? "−" : "+"}${total}`}
+          </span>
+        </span>
       ) : null}
-    </span>
+    </button>
   );
 }
 
@@ -704,7 +642,7 @@ const LESSON_TYPES = [
   { id: "both", label: "Audio & Video" },
 ];
 
-function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, inPlaylist, onPlaylist, playerLayout, onPlayerLayout, customSkip, onCustomSkip, onResetPassed, onResetHint, onClose }) {
+function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, inPlaylist, onPlaylist, playerLayout, onPlayerLayout, onResetPassed, onResetHint, onClose }) {
   return (
     <div className="demo-settings-layer" onClick={onClose}>
       <div
@@ -767,17 +705,6 @@ function DemoSettings({ lessonType, onLessonType, panelTabs, onPanelTabs, inPlay
             </button>
             <button type="button" role="radio" aria-checked={playerLayout === "default"} className={playerLayout === "default" ? "is-selected" : ""} onClick={() => onPlayerLayout("default")}>
               Left-aligned
-            </button>
-          </div>
-        </div>
-        <div className="demo-type">
-          <p id="demo-skip-label">Skip buttons</p>
-          <div role="radiogroup" aria-labelledby="demo-skip-label">
-            <button type="button" role="radio" aria-checked={!customSkip} className={customSkip ? "" : "is-selected"} onClick={() => onCustomSkip(false)}>
-              Rotate
-            </button>
-            <button type="button" role="radio" aria-checked={customSkip} className={customSkip ? "is-selected" : ""} onClick={() => onCustomSkip(true)}>
-              Custom skip time
             </button>
           </div>
         </div>
@@ -1245,6 +1172,8 @@ function PlayerOptionsMenu({
   onAutoAdvance,
   showSpeed,
   showTimer,
+  skipSeconds,
+  onSkipSeconds,
   theater,
   onTheater,
   showTheater,
@@ -1257,64 +1186,280 @@ function PlayerOptionsMenu({
   onClose,
 }) {
   const mobile = useIsMobile();
+  const menuRef = useRef(null);
+  const apex = useRef(null);
+  const closeTimer = useRef(null);
+  const sheetHeight = useRef(0);
+  const [openSub, setOpenSub] = useState(null);
+  const [drill, setDrill] = useState(null);
   const showView = showLayout || showTheater;
+  const skipOpen = !mobile && openSub === "skip";
+
+  function clearClose() {
+    clearTimeout(closeTimer.current);
+  }
+
+  function inGrace(point) {
+    const submenu = menuRef.current?.querySelector(":scope > .reader-submenu");
+    if (!apex.current || !submenu) return false;
+    const rect = submenu.getBoundingClientRect();
+    const flipped = submenu.classList.contains("is-flip");
+    const a = apex.current;
+    const edge = flipped ? rect.left : rect.right;
+    const b = { x: edge, y: rect.top - 8 };
+    const c = { x: edge, y: rect.bottom + 8 };
+    const sign = (p1, p2, p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+    const d1 = sign(point, a, b);
+    const d2 = sign(point, b, c);
+    const d3 = sign(point, c, a);
+    return !(((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)));
+  }
+
+  useEffect(() => () => clearClose(), []);
+
+  useLayoutEffect(() => {
+    if (mobile || !skipOpen || !menuRef.current) return undefined;
+    const menu = menuRef.current;
+    const row = menu.querySelector('[data-sub="skip"]');
+    const submenu = menu.querySelector(":scope > .reader-submenu");
+    const scroller = menu.querySelector(".reader-menu-scroll");
+    if (!row || !submenu) return undefined;
+    function place() {
+      const menuBox = menu.getBoundingClientRect();
+      const rowBox = row.getBoundingClientRect();
+      const flip = menuBox.left < submenu.offsetWidth + 8;
+      submenu.classList.toggle("is-flip", flip);
+      row.classList.toggle("is-flip", flip);
+      let top = rowBox.top - menuBox.top - 6;
+      const bottom = menuBox.top + top + submenu.offsetHeight;
+      if (bottom > window.innerHeight - 8) top -= bottom - (window.innerHeight - 8);
+      if (menuBox.top + top < 8) top += 8 - (menuBox.top + top);
+      submenu.style.top = `${top}px`;
+    }
+    place();
+    scroller?.addEventListener("scroll", place);
+    window.addEventListener("resize", place);
+    return () => {
+      scroller?.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+    };
+  }, [mobile, skipOpen, skipSeconds]);
+
+  useLayoutEffect(() => {
+    const sheet = menuRef.current;
+    if (!mobile || !sheet) return undefined;
+    const next = sheet.offsetHeight;
+    const previous = sheetHeight.current;
+    sheetHeight.current = next;
+    if (!previous || previous === next) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    sheet.style.height = `${previous}px`;
+    sheet.classList.add("is-animating");
+    const frame = requestAnimationFrame(() => {
+      sheet.style.height = `${next}px`;
+    });
+    function done() {
+      sheet.style.height = "";
+      sheet.classList.remove("is-animating");
+    }
+    sheet.addEventListener("transitionend", done);
+    return () => {
+      cancelAnimationFrame(frame);
+      sheet.removeEventListener("transitionend", done);
+    };
+  }, [mobile, drill]);
+
+  function onMenuMove(event) {
+    if (mobile) return;
+    const point = { x: event.clientX, y: event.clientY };
+    if (event.target.closest(".reader-submenu")) {
+      clearClose();
+      return;
+    }
+    const row = event.target.closest('[data-sub="skip"]');
+    if (row) {
+      if (skipOpen) {
+        apex.current = point;
+        clearClose();
+        return;
+      }
+      if (openSub && inGrace(point)) {
+        clearClose();
+        return;
+      }
+      apex.current = point;
+      clearClose();
+      setOpenSub("skip");
+      return;
+    }
+    if (!openSub) return;
+    if (inGrace(point)) {
+      clearClose();
+      closeTimer.current = setTimeout(() => {
+        setOpenSub(null);
+        apex.current = null;
+      }, 300);
+      return;
+    }
+    clearClose();
+    setOpenSub(null);
+    apex.current = null;
+  }
+
+  function onMenuLeave() {
+    if (mobile || !openSub) return;
+    clearClose();
+    closeTimer.current = setTimeout(() => {
+      setOpenSub(null);
+      apex.current = null;
+    }, 300);
+  }
+
+  function onMenuKeyDown(event) {
+    if (event.key !== "Escape") return;
+    if (mobile && drill) {
+      event.preventDefault();
+      event.stopPropagation();
+      setDrill(null);
+      return;
+    }
+    if (!mobile && openSub) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpenSub(null);
+      apex.current = null;
+    }
+  }
+
+  const skipChoices = (
+    <div className="reader-menu-group">
+      {SKIP_INTERVALS.map((step) => {
+        const selected = step === skipSeconds;
+        return (
+          <MenuRow
+            key={step}
+            role="menuitemradio"
+            checked={selected}
+            current={selected}
+            label={`${step} seconds`}
+            onClick={() => onSkipSeconds(step)}
+          >
+            {selected ? <Check size={16} strokeWidth={1.5} absoluteStrokeWidth /> : <span className="skip-menu-check" aria-hidden="true" />}
+          </MenuRow>
+        );
+      })}
+    </div>
+  );
+
   const menu = (
-    <div className={`reader-menu player-menu${mobile ? " is-sheet" : ""}`} role="menu">
+    <div
+      ref={menuRef}
+      className={`reader-menu player-menu${mobile ? " is-sheet" : ""}`}
+      role="menu"
+      aria-label="Player options"
+      onMouseMove={onMenuMove}
+      onMouseLeave={onMenuLeave}
+      onKeyDown={onMenuKeyDown}
+    >
       {mobile ? <PlayerDragHandle label="Close menu" onDragDown={onClose} /> : null}
-      <div className="reader-menu-header">
-        <div className="reader-menu-lesson">
-          <img src={thumbnail} alt="" width={36} height={36} />
-          <span>
-            <strong>Mehrere Sprachen auf einmal lernen?! Wie lange jeden Tag lernen?</strong>
-            <em><span>YouTube auf Deutsch</span><span>(3/5)</span></em>
-          </span>
-        </div>
-      </div>
-      <div className="reader-menu-group">
-        {showSpeed ? (
-          <MenuRow icon={<Gauge size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Playback Speed">
-            <span className="reader-menu-meta">1x</span>
-          </MenuRow>
-        ) : null}
-        {showTimer ? (
-          <MenuRow icon={<Timer size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Timer">
-            <span className="reader-menu-meta">None</span>
-          </MenuRow>
-        ) : null}
-        {showLoop ? (
-          <MenuRow icon={<Repeat2 size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Loop Audio" onClick={onLoopAudio}>
-            <span className={`menu-toggle${loopAudio ? " is-on" : ""}`} aria-hidden="true"><span /></span>
-          </MenuRow>
-        ) : null}
-        <MenuRow icon={<StepForward size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Auto-advance" onClick={onAutoAdvance}>
-          <span className={`menu-toggle${autoAdvance ? " is-on" : ""}`} aria-hidden="true"><span /></span>
-        </MenuRow>
-      </div>
-      {showView ? (
+      {mobile && drill === "skip" ? (
         <>
+          <div className="reader-menu-group">
+            <div className="reader-menu-row">
+              <button type="button" className="reader-menu-item is-back" onClick={() => setDrill(null)}>
+                <ChevronLeft size={18} strokeWidth={1.5} absoluteStrokeWidth />
+                <span>Skip Time</span>
+              </button>
+            </div>
+          </div>
+          <div className="reader-menu-divider" />
+          {skipChoices}
+        </>
+      ) : (
+        <div className="reader-menu-scroll">
+          <div className="reader-menu-header">
+            <div className="reader-menu-lesson">
+              <img src={thumbnail} alt="" width={36} height={36} />
+              <span>
+                <strong>Mehrere Sprachen auf einmal lernen?! Wie lange jeden Tag lernen?</strong>
+                <em><span>YouTube auf Deutsch</span><span>(3/5)</span></em>
+              </span>
+            </div>
+          </div>
+          <div className="reader-menu-group">
+            {showSpeed ? (
+              <MenuRow icon={<Gauge size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Playback Speed">
+                <span className="reader-menu-meta">1x</span>
+              </MenuRow>
+            ) : null}
+            <div className={`reader-menu-row reader-menu-submenu-anchor${skipOpen ? " is-open" : ""}`} data-sub="skip">
+              <button
+                type="button"
+                className={`reader-menu-item${skipOpen ? " is-open" : ""}`}
+                aria-haspopup="menu"
+                aria-expanded={skipOpen}
+                onClick={() => {
+                  if (mobile) {
+                    setDrill("skip");
+                    return;
+                  }
+                  apex.current = null;
+                  flushSync(() => setOpenSub("skip"));
+                  menuRef.current?.querySelector(":scope > .reader-submenu .reader-menu-item")?.focus();
+                }}
+              >
+                <RotateCcw size={16} strokeWidth={1.5} absoluteStrokeWidth />
+                <span>Skip Time</span>
+                <span className="reader-menu-meta">{skipSeconds} seconds</span>
+                {menuChevron(ChevronRight)}
+              </button>
+            </div>
+            {showTimer ? (
+              <MenuRow icon={<Timer size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Timer">
+                <span className="reader-menu-meta">None</span>
+              </MenuRow>
+            ) : null}
+            {showLoop ? (
+              <MenuRow icon={<Repeat2 size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Loop Audio" onClick={onLoopAudio}>
+                <span className={`menu-toggle${loopAudio ? " is-on" : ""}`} aria-hidden="true"><span /></span>
+              </MenuRow>
+            ) : null}
+            <MenuRow icon={<StepForward size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Auto-Advance" onClick={onAutoAdvance}>
+              <span className={`menu-toggle${autoAdvance ? " is-on" : ""}`} aria-hidden="true"><span /></span>
+            </MenuRow>
+          </div>
+          {showView ? (
+            <>
+              <div className="reader-menu-divider" />
+              <div className="reader-menu-group">
+                {showLayout ? (
+                  <MenuRow icon={<Columns2 size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Layout" onClick={() => onChangeLayout(!layoutSideBySide)}>
+                    <span className="reader-menu-meta">{layoutSideBySide ? "Landscape" : "Vertical"}</span>
+                  </MenuRow>
+                ) : null}
+                {showTheater ? (
+                  <MenuRow icon={theater ? <Minimize size={16} strokeWidth={1.5} absoluteStrokeWidth /> : <Maximize size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Theater mode" onClick={onTheater}>
+                    <span className={`menu-toggle${theater ? " is-on" : ""}`} aria-hidden="true"><span /></span>
+                  </MenuRow>
+                ) : null}
+              </div>
+            </>
+          ) : null}
           <div className="reader-menu-divider" />
           <div className="reader-menu-group">
-            {showLayout ? (
-              <MenuRow icon={<Columns2 size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Layout" onClick={() => onChangeLayout(!layoutSideBySide)}>
-                <span className="reader-menu-meta">{layoutSideBySide ? "Landscape" : "Vertical"}</span>
-              </MenuRow>
-            ) : null}
-            {showTheater ? (
-              <MenuRow icon={theater ? <Minimize size={16} strokeWidth={1.5} absoluteStrokeWidth /> : <Maximize size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Theater mode" onClick={onTheater}>
-                <span className={`menu-toggle${theater ? " is-on" : ""}`} aria-hidden="true"><span /></span>
-              </MenuRow>
-            ) : null}
+            <MenuRow icon={<Captions size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Sync text with audio" onClick={onSyncText}>
+              <span className={`menu-toggle${syncText ? " is-on" : ""}`} aria-hidden="true"><span /></span>
+            </MenuRow>
+            <MenuRow icon={<Settings size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Settings" />
+            <MenuRow icon={<img src={lynxIcon} alt="" width={16} height={16} />} label="Ask Lynx AI" onClick={onOpenLynx} />
           </div>
-        </>
+        </div>
+      )}
+      {!mobile && skipOpen ? (
+        <div className="reader-submenu" role="menu" aria-label="Skip Time">
+          {skipChoices}
+        </div>
       ) : null}
-      <div className="reader-menu-divider" />
-      <div className="reader-menu-group">
-        <MenuRow icon={<Captions size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Sync text with audio" onClick={onSyncText}>
-          <span className={`menu-toggle${syncText ? " is-on" : ""}`} aria-hidden="true"><span /></span>
-        </MenuRow>
-        <MenuRow icon={<Settings size={16} strokeWidth={1.5} absoluteStrokeWidth />} label="Settings" />
-        <MenuRow icon={<img src={lynxIcon} alt="" width={16} height={16} />} label="Ask Lynx AI" onClick={onOpenLynx} />
-      </div>
     </div>
   );
   if (mobile) {
@@ -1626,54 +1771,60 @@ function AudioTimeline({ time, duration, scrubbing, onScrub, onScrubbing }) {
         <span>{formatAudioTime(duration)}</span>
       </div>
       <div
-        className="audio-bar-progress"
-        ref={trackRef}
-        role="slider"
-        tabIndex={0}
-        aria-label="Audio progress"
-        aria-valuemin={0}
-        aria-valuemax={duration}
-        aria-valuenow={Math.round(time)}
-        aria-valuetext={`${formatAudioTime(time)} of ${formatAudioTime(duration)}`}
-        onPointerDown={beginScrub}
-        onPointerEnter={preview}
-        onPointerMove={preview}
-        onPointerLeave={() => {
-          if (!scrubbingRef.current) setHoverTime(null);
-        }}
-        onPointerUp={endScrub}
-        onPointerCancel={endScrub}
-        onKeyDown={onKeyDown}
-        onKeyUp={() => onScrubbing(false)}
-        onBlur={() => onScrubbing(false)}
-      >
-        <span className="audio-bar-fill" style={{ width: `${(time / duration) * 100}%` }} />
-        {hoverTime != null && hoverTime > time ? (
-          <span
-            className="audio-bar-seek-preview"
+          className="audio-bar-progress"
+          ref={trackRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="Audio progress"
+          aria-valuemin={0}
+          aria-valuemax={duration}
+          aria-valuenow={Math.round(time)}
+          aria-valuetext={`${formatAudioTime(time)} of ${formatAudioTime(duration)}`}
+          onPointerDown={beginScrub}
+          onPointerEnter={preview}
+          onPointerMove={preview}
+          onPointerLeave={() => {
+            if (!scrubbingRef.current) setHoverTime(null);
+          }}
+          onPointerUp={endScrub}
+          onPointerCancel={endScrub}
+          onKeyDown={onKeyDown}
+          onKeyUp={() => onScrubbing(false)}
+          onBlur={() => onScrubbing(false)}
+        >
+          <span className="audio-bar-fill" style={{ width: `${(time / duration) * 100}%` }} />
+          {hoverTime != null && hoverTime > time ? (
+            <span
+              className="audio-bar-seek-preview"
+              style={{
+                left: `${(time / duration) * 100}%`,
+                width: `${((hoverTime - time) / duration) * 100}%`,
+              }}
+            />
+          ) : null}
+          <div
+            className="audio-bar-hover-tip"
             style={{
-              left: `${(time / duration) * 100}%`,
-              width: `${((hoverTime - time) / duration) * 100}%`,
+              "--playhead": `${(time / duration) * 100}%`,
+              "--hover": `${((hoverTime ?? time) / duration) * 100}%`,
             }}
-          />
-        ) : null}
-      </div>
-      <div
-        className="audio-bar-hover-tip"
-        style={{
-          "--playhead": `${(time / duration) * 100}%`,
-          "--hover": `${((hoverTime ?? time) / duration) * 100}%`,
-        }}
-        aria-hidden="true"
-      >
-        <span className="audio-bar-thumb" />
-        <span className="audio-bar-hover-label">{formatAudioTime(hoverTime ?? time)}</span>
-      </div>
-      <div className="audio-bar-edge-times" aria-hidden="true">
-        <span>{formatAudioTime(0)}</span>
-        <span>{formatAudioTime(duration)}</span>
-      </div>
+            aria-hidden="true"
+          >
+            <span className="audio-bar-thumb" />
+            <span className="audio-bar-hover-label">{formatAudioTime(hoverTime ?? time)}</span>
+          </div>
+        </div>
     </div>
+  );
+}
+
+function AudioClock({ time, duration }) {
+  return (
+    <span className="audio-bar-clock" aria-label={`${formatAudioTime(time)} of ${formatAudioTime(duration)}`}>
+      <span className="audio-bar-clock-current">{formatAudioTime(time)}</span>
+      <span aria-hidden="true">/</span>
+      <span>{formatAudioTime(duration)}</span>
+    </span>
   );
 }
 
@@ -1684,29 +1835,36 @@ function fitPlaybackActions(row, hasVideo) {
   const left = row.querySelector(".audio-bar-leading, .audio-bar-side.is-left");
   const right = row.querySelector(".audio-bar-trailing, .audio-bar-side.is-right");
   if (!left || !right) return null;
-  const buttons = PLAYBACK_DROP_ORDER
-    .filter((id) => id !== "theater" || hasVideo)
-    .map((id) => row.querySelector(`[data-playback="${id}"]`))
-    .filter(Boolean);
-  buttons.forEach((button) => {
+  const light = row.classList.contains("is-light");
+  const order = light
+    ? [["loop", "speed"], ["timer"], ["advance"], ["layout"], ["theater"]]
+    : PLAYBACK_DROP_ORDER.map((id) => [id]);
+  const steps = order
+    .filter((ids) => hasVideo || !ids.includes("theater"))
+    .map((ids) => ids.map((id) => row.querySelector(`[data-playback="${id}"]`)).filter(Boolean))
+    .filter((step) => step.length);
+  steps.flat().forEach((button) => {
     button.hidden = false;
   });
   const hidden = [];
-  const light = row.classList.contains("is-light");
   const lightGap = () => {
     const center = row.querySelector(".audio-bar-center");
     const leftSide = row.querySelector(".audio-bar-side.is-left");
-    if (!center || !leftSide) return 0;
-    return (row.clientWidth - center.offsetWidth) / 2 - leftSide.offsetWidth;
+    const rightSide = row.querySelector(".audio-bar-side.is-right");
+    if (!center || !leftSide || !rightSide) return 0;
+    const side = (row.clientWidth - center.offsetWidth) / 2;
+    return Math.min(side - leftSide.offsetWidth, side - rightSide.offsetWidth);
   };
-  for (const button of buttons) {
+  for (const step of steps) {
     if (light) {
       if (lightGap() >= 24) break;
     } else if (row.clientWidth - left.offsetWidth - right.offsetWidth >= 8) {
       break;
     }
-    button.hidden = true;
-    hidden.push(button.dataset.playback);
+    for (const button of step) {
+      button.hidden = true;
+      hidden.push(button.dataset.playback);
+    }
   }
   return hidden;
 }
@@ -1868,10 +2026,7 @@ export default function Reader() {
   const [lessonType, setLessonType] = useState("video");
   const [inPlaylist, setInPlaylist] = useState(true);
   const [playerLayout, setPlayerLayout] = useState("centered");
-  const [skipBack, setSkipBack] = useState(5);
-  const [skipForward, setSkipForward] = useState(5);
-  const [skipMenu, setSkipMenu] = useState(null);
-  const [customSkip, setCustomSkip] = useState(false);
+  const [skipSeconds, setSkipSeconds] = useState(5);
   const [media, setMedia] = useState("video");
   const [videoClosed, setVideoClosed] = useState(false);
   const [playMenu, setPlayMenu] = useState(false);
@@ -2446,13 +2601,7 @@ export default function Reader() {
         const captionWidth = Math.max(160, Math.min(645, frameBox.width - 32));
         const nextWidth = `${Math.round(captionWidth)}px`;
         if (caption.style.width !== nextWidth) caption.style.width = nextWidth;
-        const rowTop = Math.min(
-          ...[...frame.querySelectorAll(".yt-tools, .yt-end")].map((el) => el.getBoundingClientRect().top),
-        );
-        const padBottom = parseFloat(getComputedStyle(node).paddingBottom) || 0;
-        const lift = Number.isFinite(rowTop) ? frameBox.bottom - rowTop + 16 : 81;
-        const nextMargin = `${Math.round(Math.max(0, lift - padBottom))}px`;
-        if (caption.style.marginBottom !== nextMargin) caption.style.marginBottom = nextMargin;
+        if (caption.style.marginBottom) caption.style.marginBottom = "";
       }
       const maxWidth = Math.max(0, (caption?.clientWidth || 0) - padX);
       if (!maxWidth || !pieces.length) return;
@@ -5039,6 +5188,8 @@ export default function Reader() {
     onAutoAdvance: toggleAutoAdvance,
     showSpeed: true,
     showTimer: true,
+    skipSeconds,
+    onSkipSeconds: setSkipSeconds,
     theater,
     onTheater: toggleTheater,
     showTheater: lessonHasVideo,
@@ -5838,37 +5989,38 @@ export default function Reader() {
                           </button>
                         ) : null}
                         <div className="audio-bar-playback">
-                          <button type="button" className={`audio-bar-control audio-bar-loop${loopAudio ? " is-on" : ""}`} data-playback="loop" hidden={droppedPlayback.includes("loop")} aria-label="Loop audio" aria-pressed={loopAudio} onClick={toggleLoopAudio}>
-                            <Repeat2 size={20} strokeWidth={1.5} absoluteStrokeWidth />
-                          </button>
                           {mode === "page" || mode === "sentence" ? (
                             <button type="button" className={`audio-bar-control audio-bar-advance${autoAdvance ? " is-on" : ""}`} data-playback="advance" hidden={droppedPlayback.includes("advance")} aria-label="Auto-advance" aria-pressed={autoAdvance} onClick={toggleAutoAdvance}>
                               <StepForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
                             </button>
                           ) : null}
-                          <button type="button" className="audio-bar-speed" data-playback="speed" hidden={droppedPlayback.includes("speed")} aria-label="Playback speed">1x</button>
                           <button type="button" className="audio-bar-control audio-bar-timer" data-playback="timer" hidden={droppedPlayback.includes("timer")} aria-label="Timer">
                             <Timer size={20} strokeWidth={1.5} absoluteStrokeWidth />
                           </button>
                         </div>
+                        <AudioClock time={audioTime} duration={AUDIO_DURATION} />
                       </div>
                     </div>
                     <div className="audio-bar-center">
+                      <button type="button" className="audio-bar-speed" data-playback="speed" hidden={droppedPlayback.includes("speed")} aria-label="Playback speed">1x</button>
                       {inPlaylist ? (
                         <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Previous lesson" disabled={playlistLesson <= 1} onClick={() => setPlaylistLesson((lesson) => Math.max(1, lesson - 1))}>
                           <SkipBack size={20} strokeWidth={1.5} absoluteStrokeWidth />
                         </button>
                       ) : null}
-                      <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-bar-control audio-bar-back" />
+                      <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
                       <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                         {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                       </button>
-                      <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-bar-control audio-bar-forward" />
+                      <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
                       {inPlaylist ? (
                         <button type="button" className="audio-bar-control audio-bar-lesson-skip" aria-label="Next lesson" disabled={playlistLesson >= 20} onClick={() => setPlaylistLesson((lesson) => Math.min(20, lesson + 1))}>
                           <SkipForward size={20} strokeWidth={1.5} absoluteStrokeWidth />
                         </button>
                       ) : null}
+                      <button type="button" className={`audio-bar-control audio-bar-loop${loopAudio ? " is-on" : ""}`} data-playback="loop" hidden={droppedPlayback.includes("loop")} aria-label="Loop audio" aria-pressed={loopAudio} onClick={toggleLoopAudio}>
+                        <Repeat2 size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                      </button>
                     </div>
                     <div className="audio-bar-side is-right">
                       <div className="audio-bar-edge-tools">
@@ -5900,10 +6052,9 @@ export default function Reader() {
                             </span>
                           </button>
                         </div>
-                        <span className="audio-bar-divider" aria-hidden="true" />
                         <div className="audio-bar-edge">
                           <button type="button" className="audio-bar-control audio-bar-close" aria-label={lessonHasVideo && media === "video" ? "Dismiss video" : "Dismiss audio"} onClick={dismissPlayer}>
-                            <X size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                            <X size={16} strokeWidth={1.5} absoluteStrokeWidth />
                           </button>
                         </div>
                       </div>
@@ -5916,8 +6067,8 @@ export default function Reader() {
                     <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                       {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                     </button>
-                    <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-bar-control audio-bar-back" />
-                    <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-bar-control audio-bar-forward" />
+                    <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
+                    <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
                   </div>
                   {inPlaylist ? (
                   <span className="audio-bar-time">
@@ -5945,6 +6096,7 @@ export default function Reader() {
                     </button>
                   </span>
                   ) : null}
+                  <AudioClock time={audioTime} duration={AUDIO_DURATION} />
                 </div>
                 <div className="audio-bar-trailing">
                   <div className="audio-bar-playback">
@@ -6010,10 +6162,9 @@ export default function Reader() {
                       </span>
                     </button>
                   </div>
-                  <span className="audio-bar-divider" aria-hidden="true" />
                   <div className="audio-bar-edge">
                     <button type="button" className="audio-bar-control audio-bar-close" aria-label={lessonHasVideo && media === "video" ? "Dismiss video" : "Dismiss audio"} onClick={dismissPlayer}>
-                      <X size={20} strokeWidth={1.5} absoluteStrokeWidth />
+                      <X size={16} strokeWidth={1.5} absoluteStrokeWidth />
                     </button>
                   </div>
                 </div>
@@ -6022,11 +6173,11 @@ export default function Reader() {
               </div>
               <div className="audio-bar-phone">
                 <div className="audio-bar-transport">
-                  <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-bar-control audio-bar-back" />
+                  <SkipControl direction="back" seconds={skipSeconds} className="audio-bar-control audio-bar-back" />
                   <button type="button" className="audio-bar-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
-                  <SkipControl direction="forward" seconds={skipForward} onSeconds={setSkipForward} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-bar-control audio-bar-forward" />
+                  <SkipControl direction="forward" seconds={skipSeconds} className="audio-bar-control audio-bar-forward" />
                 </div>
                 <div className="audio-bar-secondary">
                   <div className="audio-bar-actions">
@@ -6067,7 +6218,7 @@ export default function Reader() {
               role="group"
               aria-label="Lesson audio"
               onClick={(event) => {
-                if (event.target.closest("button, .player-menu, .mode-menu, .vocab-menu, .skip-menu")) return;
+                if (event.target.closest("button, .player-menu, .mode-menu, .vocab-menu")) return;
                 openPlayer();
               }}
             >
@@ -6077,7 +6228,7 @@ export default function Reader() {
                   <button type="button" className="audio-player-pause" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlayback(!playing)}>
                     {playing ? <Pause size={24} strokeWidth={1.5} absoluteStrokeWidth /> : <Play size={24} strokeWidth={1.5} absoluteStrokeWidth />}
                   </button>
-                  <SkipControl direction="back" seconds={skipBack} onSeconds={setSkipBack} menu={skipMenu} onMenu={setSkipMenu} custom={customSkip} className="audio-player-icon audio-player-back" />
+                  <SkipControl direction="back" seconds={skipSeconds} className="audio-player-icon audio-player-back" />
                 </div>
                 <div className="audio-player-tools">
                   <span className="mode-anchor audio-player-mode">
@@ -6286,11 +6437,6 @@ export default function Reader() {
           onPlaylist={setInPlaylist}
           playerLayout={playerLayout}
           onPlayerLayout={setPlayerLayout}
-          customSkip={customSkip}
-          onCustomSkip={(next) => {
-            setCustomSkip(next);
-            if (!next) setSkipMenu(null);
-          }}
           onResetPassed={() => {
             passedRef.current = [];
             savePassed([]);
